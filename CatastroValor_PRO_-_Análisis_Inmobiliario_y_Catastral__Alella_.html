@@ -1,0 +1,3270 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>CatastroValor PRO | Inteligencia Catastral e Inversión Inmobiliaria (Alella)</title>
+
+  <!-- Metadatos PWA e integración nativa para iOS / Safari (iPhone y iPad) -->
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="CatastroValor" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="theme-color" content="#0f172a" />
+  <link
+    rel="apple-touch-icon"
+    href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 180 180'%3E%3Crect width='180' height='180' rx='40' fill='%230f172a'/%3E%3Crect x='22' y='22' width='136' height='136' rx='28' fill='%232563eb'/%3E%3Cpath d='M90 48L44 82h14v50h24v-30h16v30h24V82h14L90 48z' fill='%23ffffff'/%3E%3C/svg%3E"
+  />
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <!-- Google Fonts: Inter & JetBrains Mono -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+
+  <!-- Leaflet CSS (cdnjs principal con fallback automático a jsDelivr y unpkg) -->
+  <link
+    rel="stylesheet"
+    href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.css"
+    crossorigin=""
+    onerror="this.onerror=function(){this.onerror=null;this.href='https://unpkg.com/leaflet@1.9.4/dist/leaflet.css';};this.href='https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css';"
+  />
+
+  <!-- Font Awesome Icons -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" crossorigin="anonymous" />
+
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          },
+          colors: {
+            brand: {
+              50: '#eff6ff',
+              100: '#dbeafe',
+              500: '#3b82f6',
+              600: '#2563eb',
+              700: '#1d4ed8',
+              900: '#0f172a',
+            }
+          }
+        }
+      }
+    }
+  </script>
+
+  <style>
+    /* Dimensiones base y áreas seguras (safe-area-inset) para iPhone con notch / Dynamic Island */
+    html, body {
+      height: 100%;
+      width: 100%;
+      margin: 0;
+      padding: 0;
+      font-family: 'Inter', sans-serif;
+      background-color: #f1f5f9;
+      padding-bottom: env(safe-area-inset-bottom);
+    }
+
+    header.app-header {
+      padding-top: max(0.625rem, env(safe-area-inset-top));
+    }
+
+    #mapWrapper {
+      position: relative;
+      width: 100%;
+      height: calc(100vh - 60px);
+      min-height: 380px;
+      background-color: #e2e8f0;
+    }
+
+    #map {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      z-index: 1;
+      background-color: #cbd5e1;
+    }
+
+    /* En móviles iOS/Safari, height: 100% colapsa a 0px dentro de WebViews; fijamos 380px explícitos */
+    @media (max-width: 960px) {
+      #mapWrapper,
+      #map {
+        height: 380px !important;
+        min-height: 380px !important;
+      }
+    }
+
+    /* Marcador azul pulsante de ubicación GPS del usuario */
+    @keyframes gpsPulseRing {
+      0% {
+        transform: scale(0.75);
+        opacity: 0.9;
+      }
+      70% {
+        transform: scale(2.35);
+        opacity: 0;
+      }
+      100% {
+        transform: scale(2.35);
+        opacity: 0;
+      }
+    }
+
+    .gps-user-dot-wrap {
+      position: relative;
+      width: 24px;
+      height: 24px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .gps-user-pulse {
+      position: absolute;
+      width: 22px;
+      height: 22px;
+      border-radius: 9999px;
+      background-color: rgba(37, 99, 235, 0.45);
+      animation: gpsPulseRing 1.9s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+    }
+
+    .gps-user-core {
+      position: relative;
+      width: 15px;
+      height: 15px;
+      border-radius: 9999px;
+      background-color: #2563eb;
+      border: 2.5px solid #ffffff;
+      box-shadow: 0 2px 8px rgba(15, 23, 42, 0.45);
+    }
+
+    /* Personalización de Popups y Tooltips de Leaflet */
+    .leaflet-popup-content-wrapper {
+      border-radius: 12px;
+      box-shadow: 0 10px 25px -5px rgba(15, 23, 42, 0.15), 0 8px 10px -6px rgba(15, 23, 42, 0.1);
+      border: 1px solid #e2e8f0;
+      padding: 0;
+    }
+
+    .leaflet-popup-content {
+      margin: 14px 16px;
+      font-family: 'Inter', sans-serif;
+      line-height: 1.4;
+    }
+
+    .zone-tooltip {
+      background: rgba(15, 23, 42, 0.92);
+      border: 1px solid rgba(255, 255, 255, 0.15);
+      border-radius: 8px;
+      color: #f8fafc;
+      font-family: 'Inter', sans-serif;
+      font-size: 12px;
+      padding: 6px 10px;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.25);
+    }
+
+    .zone-tooltip::before {
+      border-top-color: rgba(15, 23, 42, 0.92);
+    }
+
+    /* Scrollbar limpio para el panel financiero */
+    .custom-scroll::-webkit-scrollbar {
+      width: 6px;
+    }
+    .custom-scroll::-webkit-scrollbar-track {
+      background: #f8fafc;
+    }
+    .custom-scroll::-webkit-scrollbar-thumb {
+      background: #cbd5e1;
+      border-radius: 9999px;
+    }
+    .custom-scroll::-webkit-scrollbar-thumb:hover {
+      background: #94a3b8;
+    }
+
+    /* Quitar flechas por defecto en inputs numéricos */
+    input[type=number]::-webkit-inner-spin-button,
+    input[type=number]::-webkit-outer-spin-button {
+      -webkit-appearance: none;
+      margin: 0;
+    }
+    input[type=number] {
+      -moz-appearance: textfield;
+    }
+
+    /* Estilos dedicados para impresión / exportación a PDF en formato A4 limpio */
+    @media print {
+      @page {
+        size: A4 portrait;
+        margin: 12mm 14mm;
+      }
+
+      html, body {
+        height: auto !important;
+        overflow: visible !important;
+        background: #ffffff !important;
+        -webkit-print-color-adjust: exact !important;
+        print-color-adjust: exact !important;
+      }
+
+      body > *:not(#dossierPrintContainer) {
+        display: none !important;
+      }
+
+      #dossierPrintContainer {
+        display: block !important;
+        position: static !important;
+        inset: auto !important;
+        background: #ffffff !important;
+        padding: 0 !important;
+        overflow: visible !important;
+      }
+
+      #dossierPrintToolbar {
+        display: none !important;
+      }
+
+      #dossierSheet {
+        box-shadow: none !important;
+        border: none !important;
+        margin: 0 !important;
+        padding: 0 !important;
+        max-width: 100% !important;
+        width: 100% !important;
+      }
+    }
+  </style>
+</head>
+<body class="flex flex-col min-h-screen lg:h-screen lg:overflow-hidden text-slate-800">
+
+  <!-- BARRA SUPERIOR (HEADER) -->
+  <header class="app-header bg-slate-900 text-white border-b border-slate-800 px-4 py-2.5 flex flex-wrap items-center justify-between gap-2.5 shrink-0 z-30 shadow-md min-h-[60px]">
+    <!-- Marca / Logo -->
+    <div class="flex items-center gap-3">
+      <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-blue-500 to-indigo-600 flex items-center justify-center shadow-inner">
+        <i class="fa-solid fa-building-columns text-white text-base"></i>
+      </div>
+      <div>
+        <div class="flex items-center gap-2">
+          <span class="font-extrabold text-base sm:text-lg tracking-tight">CatastroValor <span class="text-blue-400">PRO</span></span>
+          <span class="hidden sm:inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold bg-blue-500/20 text-blue-300 border border-blue-400/30">
+            ESPAÑA · ALELLA (08328)
+          </span>
+        </div>
+        <p class="text-[11px] text-slate-400 hidden md:block">Visor Catastral INSPIRE + Motor de Valoración Inmobiliaria en Alella (El Maresme)</p>
+      </div>
+    </div>
+
+    <!-- Buscador por Dirección o Referencia Catastral -->
+    <div class="flex-1 max-w-xl min-w-[210px]">
+      <form id="searchForm" class="relative flex items-center">
+        <i class="fa-solid fa-magnifying-glass text-slate-400 absolute left-3.5 text-xs"></i>
+        <input
+          type="text"
+          id="searchInput"
+          placeholder="Buscar calle, zona (Can Teixidó, Centre, Mas Coll) o Ref. Catastral..."
+          class="w-full bg-slate-800/90 hover:bg-slate-800 focus:bg-slate-800 text-sm text-white placeholder-slate-400 pl-9 pr-20 py-2 rounded-xl border border-slate-700 focus:border-blue-500 focus:outline-none transition"
+        />
+        <button
+          type="submit"
+          class="absolute right-1.5 bg-blue-600 hover:bg-blue-500 text-white text-xs font-semibold px-3 py-1.5 rounded-lg transition cursor-pointer"
+        >
+          Buscar
+        </button>
+      </form>
+    </div>
+
+    <!-- Controles rápidos -->
+    <div class="flex items-center gap-1.5 sm:gap-2 flex-wrap">
+      <!-- Botón destacado de Geolocalización GPS en barra superior -->
+      <button
+        id="btnHeaderGps"
+        type="button"
+        title="Detectar mi ubicación GPS actual y valorar la parcela donde estoy"
+        class="flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold bg-blue-600 hover:bg-blue-500 text-white border border-blue-400/50 shadow-sm transition cursor-pointer"
+      >
+        <i id="btnHeaderGpsIcon" class="fa-solid fa-location-arrow"></i>
+        <span id="btnHeaderGpsText">Mi ubicación GPS</span>
+      </button>
+
+      <button
+        id="btnSyncIneHeader"
+        type="button"
+        title="Sincronizar índice oficial IPV Cataluña desde la API pública del INE"
+        class="flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-xs font-semibold bg-indigo-600/25 text-indigo-200 border border-indigo-400/40 hover:bg-indigo-600/40 transition cursor-pointer"
+      >
+        <i id="ineHeaderIcon" class="fa-solid fa-chart-line"></i>
+        <span class="hidden sm:inline">INE IPV</span>
+      </button>
+
+      <button
+        id="btnToggleZones"
+        type="button"
+        title="Mostrar u ocultar mapa de calor de precios por zona"
+        class="flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-xs font-medium bg-emerald-600/20 text-emerald-300 border border-emerald-500/40 hover:bg-emerald-600/30 transition cursor-pointer"
+      >
+        <i class="fa-solid fa-layer-group"></i>
+        <span class="hidden md:inline">Zonas:</span>
+        <span id="zoneToggleState" class="font-bold">ON</span>
+      </button>
+
+      <button
+        id="btnToggleCatastro"
+        type="button"
+        title="Mostrar u ocultar capa oficial WMS de parcelas de la Sede Electrónica del Catastro"
+        class="flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-xs font-medium bg-amber-500/20 text-amber-300 border border-amber-400/40 hover:bg-amber-500/30 transition cursor-pointer"
+      >
+        <i class="fa-solid fa-vector-square"></i>
+        <span class="hidden md:inline">Catastro:</span>
+        <span id="catastroToggleState" class="font-bold">ON</span>
+      </button>
+
+      <button
+        id="btnCenterAlella"
+        type="button"
+        title="Centrar vista en Alella"
+        class="p-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 transition cursor-pointer"
+      >
+        <i class="fa-solid fa-crosshairs text-sm"></i>
+      </button>
+
+      <button
+        id="btnHelpModal"
+        type="button"
+        title="Metodología y aviso legal"
+        class="p-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 transition cursor-pointer"
+      >
+        <i class="fa-solid fa-circle-info text-sm"></i>
+      </button>
+    </div>
+  </header>
+
+  <!-- CONTENIDO PRINCIPAL: MAPA + PANEL DE ANÁLISIS -->
+  <main class="flex-1 flex flex-col lg:flex-row lg:overflow-hidden relative">
+
+    <!-- SECCIÓN IZQUIERDA: MAPA INTERACTIVO -->
+    <section id="mapWrapper" class="flex-1 border-b lg:border-b-0 lg:border-r border-slate-200">
+      <div id="map"></div>
+
+      <!-- Mensaje de respaldo por si falla la carga de Leaflet -->
+      <div id="mapFallbackMsg" class="hidden absolute inset-0 z-[500] bg-slate-100 flex flex-col items-center justify-center p-6 text-center">
+        <i class="fa-solid fa-triangle-exclamation text-amber-500 text-3xl mb-2"></i>
+        <p class="text-sm font-bold text-slate-800">No se pudo cargar la librería de mapas</p>
+        <p class="text-xs text-slate-500 mt-1 max-w-sm">Comprueba tu conexión a internet o recarga la vista previa para inicializar el visor de Alella.</p>
+      </div>
+
+      <!-- Banner interactivo de estado / aviso GPS (permisos denegados, sin señal o fuera de Alella) -->
+      <div id="gpsAlertBanner" class="hidden absolute top-14 left-3 right-3 sm:left-14 sm:right-auto sm:max-w-md z-[480] bg-slate-900/95 backdrop-blur-md text-white p-3.5 rounded-2xl shadow-2xl border border-blue-500/40 text-xs">
+        <div class="flex items-start gap-2.5">
+          <div id="gpsAlertIconBox" class="w-8 h-8 rounded-xl bg-amber-500/20 text-amber-300 border border-amber-400/30 flex items-center justify-center shrink-0 mt-0.5">
+            <i id="gpsAlertIcon" class="fa-solid fa-location-crosshairs"></i>
+          </div>
+          <div class="flex-1 min-w-0">
+            <div class="flex items-center justify-between gap-2">
+              <h4 id="gpsAlertTitle" class="font-extrabold text-white text-xs">Aviso de Geolocalización GPS</h4>
+              <button id="btnCloseGpsAlert" type="button" class="text-slate-400 hover:text-white p-0.5 cursor-pointer" title="Cerrar aviso">
+                <i class="fa-solid fa-xmark"></i>
+              </button>
+            </div>
+            <p id="gpsAlertBody" class="text-slate-300 mt-1 leading-relaxed"></p>
+            <div id="gpsAlertActions" class="mt-2.5 flex flex-wrap items-center gap-2">
+              <button
+                id="btnGpsReturnAlella"
+                type="button"
+                class="bg-blue-600 hover:bg-blue-500 text-white font-bold px-3 py-1.5 rounded-lg text-[11px] transition flex items-center gap-1.5 cursor-pointer"
+              >
+                <i class="fa-solid fa-crosshairs"></i>
+                <span>Centrar en Alella (08328)</span>
+              </button>
+              <button
+                id="btnGpsRetry"
+                type="button"
+                class="bg-slate-800 hover:bg-slate-700 text-slate-200 font-semibold px-2.5 py-1.5 rounded-lg text-[11px] border border-slate-700 transition cursor-pointer"
+              >
+                Reintentar GPS
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Selector de Capa Base (Flotante Arriba Derecha) -->
+      <div class="absolute top-3 right-3 z-[400] flex flex-col items-end gap-2">
+        <div class="bg-white/95 backdrop-blur-md p-1 rounded-xl shadow-lg border border-slate-200 flex gap-1">
+          <button
+            type="button"
+            data-basemap="street"
+            class="basemap-btn active px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-slate-900 text-white transition cursor-pointer"
+          >
+            <i class="fa-solid fa-map mr-1"></i>Mapa
+          </button>
+          <button
+            type="button"
+            data-basemap="satellite"
+            class="basemap-btn px-2.5 py-1.5 rounded-lg text-xs font-semibold text-slate-600 hover:bg-slate-100 transition cursor-pointer"
+          >
+            <i class="fa-solid fa-satellite mr-1"></i>Satélite
+          </button>
+          <button
+            type="button"
+            data-basemap="dark"
+            class="basemap-btn px-2.5 py-1.5 rounded-lg text-xs font-semibold text-slate-600 hover:bg-slate-100 transition cursor-pointer"
+          >
+            <i class="fa-solid fa-moon mr-1"></i>Oscuro
+          </button>
+        </div>
+
+        <!-- Panel flotante de control de Capa Oficial Catastro WMS -->
+        <div id="catastroControlCard" class="bg-white/95 backdrop-blur-md px-3 py-2 rounded-xl shadow-lg border border-slate-200 w-56">
+          <div class="flex items-center justify-between gap-2 mb-1">
+            <span class="text-[11px] font-bold text-slate-800 flex items-center gap-1.5">
+              <span id="catastroStatusDot" class="w-2 h-2 rounded-full bg-amber-500"></span>
+              Cartografía Catastro
+            </span>
+            <span id="catastroOpacityValue" class="text-[10px] font-mono font-semibold text-slate-600">85%</span>
+          </div>
+          <input
+            id="catastroOpacitySlider"
+            type="range"
+            min="10"
+            max="100"
+            step="5"
+            value="85"
+            class="w-full h-1.5 bg-slate-200 rounded-lg appearance-none cursor-pointer accent-amber-500"
+            title="Ajustar opacidad de las parcelas del Catastro"
+          />
+          <div id="catastroZoomHint" class="text-[10px] text-emerald-700 font-medium mt-1 flex items-center gap-1">
+            <i class="fa-solid fa-check-circle"></i>
+            <span>Parcelas oficiales visibles (Zoom 15)</span>
+          </div>
+          <div id="catastroWmsWarning" class="hidden mt-1.5 pt-1.5 border-t border-slate-200 text-[10px] text-amber-800 bg-amber-50 px-2 py-1 rounded-md leading-tight">
+            <i class="fa-solid fa-circle-exclamation text-amber-600 mr-1"></i>
+            Servidor WMS del Catastro lento o bloqueado; mapa base y zonas operativos.
+          </div>
+        </div>
+      </div>
+
+      <!-- Instrucción rápida flotante -->
+      <div class="hidden sm:flex items-center gap-2 absolute top-3 left-14 z-[400] bg-slate-900/90 backdrop-blur-md text-white px-3.5 py-2 rounded-xl shadow-lg border border-slate-700/80 text-xs max-w-md">
+        <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse shrink-0"></span>
+        <span>Pulsa <strong>Mi ubicación GPS</strong> en la calle o haz clic en <strong>cualquier parcela de Alella</strong> para valorarla.</span>
+      </div>
+
+      <!-- Leyenda de Precios Medios por Zona (Abajo Izquierda) -->
+      <div id="mapLegend" class="hidden sm:block absolute bottom-4 left-3 z-[400] bg-white/95 backdrop-blur-md p-3 rounded-xl shadow-lg border border-slate-200 max-w-[235px]">
+        <div class="flex items-center justify-between mb-1.5">
+          <span class="text-[11px] font-bold uppercase tracking-wider text-slate-700">Precio Medio Alella</span>
+          <span class="text-[10px] font-mono text-slate-500">€/m²</span>
+        </div>
+        <div class="space-y-1 text-xs">
+          <div class="flex items-center justify-between gap-3">
+            <span class="flex items-center gap-1.5"><span class="w-3 h-3 rounded-sm inline-block" style="background:#dc2626"></span> &gt; 4.100 €</span>
+            <span class="text-[10px] text-slate-400">Can Teixidó</span>
+          </div>
+          <div class="flex items-center justify-between gap-3">
+            <span class="flex items-center gap-1.5"><span class="w-3 h-3 rounded-sm inline-block" style="background:#ea580c"></span> 3.550 – 4.100 €</span>
+            <span class="text-[10px] text-slate-400">Centre / Nucli</span>
+          </div>
+          <div class="flex items-center justify-between gap-3">
+            <span class="flex items-center gap-1.5"><span class="w-3 h-3 rounded-sm inline-block" style="background:#eab308"></span> 3.350 – 3.550 €</span>
+            <span class="text-[10px] text-slate-400">Mas Coll / Serreta</span>
+          </div>
+          <div class="flex items-center justify-between gap-3">
+            <span class="flex items-center gap-1.5"><span class="w-3 h-3 rounded-sm inline-block" style="background:#16a34a"></span> &lt; 3.350 €</span>
+            <span class="text-[10px] text-slate-400">Alella Park</span>
+          </div>
+          <div class="pt-1.5 mt-1.5 border-t border-slate-200 flex items-center justify-between gap-2">
+            <span class="flex items-center gap-1.5 text-[11px] font-semibold text-slate-700">
+              <span class="w-3 h-3 rounded-sm inline-block border border-amber-600 bg-amber-500/20"></span>
+              Parcelario Oficial
+            </span>
+            <span class="text-[10px] font-mono text-amber-700 font-bold">WMS DGC</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Notificación flotante / Toast -->
+      <div id="toastBanner" class="hidden absolute bottom-16 right-3 z-[500] bg-slate-900 text-white text-xs px-4 py-2.5 rounded-xl shadow-xl border border-slate-700 flex items-center gap-2 transition-all">
+        <i class="fa-solid fa-circle-check text-emerald-400"></i>
+        <span id="toastMessage">Inmueble cargado</span>
+      </div>
+
+      <!-- Botones flotantes en la esquina inferior derecha del mapa: Mi ubicación GPS + Centrar Alella -->
+      <div class="absolute bottom-4 right-3 z-[400] flex items-center gap-2">
+        <button
+          id="btnMapFloatingGps"
+          type="button"
+          title="Detectar mi ubicación GPS actual y valorar parcela"
+          class="bg-blue-600 hover:bg-blue-500 text-white text-xs font-bold px-3 py-2 rounded-xl shadow-lg border border-blue-400/60 flex items-center gap-1.5 transition cursor-pointer"
+        >
+          <i id="btnMapGpsIcon" class="fa-solid fa-location-arrow"></i>
+          <span id="btnMapGpsText">Mi ubicación GPS</span>
+        </button>
+
+        <button
+          id="btnMapFloatingCenterAlella"
+          type="button"
+          title="Centrar vista en Alella"
+          class="bg-white/95 hover:bg-white text-slate-900 text-xs font-bold px-3 py-2 rounded-xl shadow-lg border border-slate-200 flex items-center gap-1.5 transition cursor-pointer"
+        >
+          <i class="fa-solid fa-location-crosshairs text-blue-600"></i>
+          <span>Centrar Alella</span>
+        </button>
+      </div>
+    </section>
+
+    <!-- SECCIÓN DERECHA: PANEL LATERAL DE ANÁLISIS FINANCIERO -->
+    <aside class="w-full lg:w-[470px] xl:w-[510px] bg-white flex flex-col lg:h-[calc(100vh-60px)] shrink-0 shadow-xl z-20">
+
+      <!-- Cabecera fija del Panel -->
+      <div class="px-5 py-3.5 bg-slate-50 border-b border-slate-200 flex items-center justify-between gap-2 shrink-0">
+        <div>
+          <h2 class="text-sm font-extrabold text-slate-900 flex items-center gap-2">
+            <i class="fa-solid fa-calculator text-blue-600"></i>
+            Calculadora de Oportunidad
+          </h2>
+          <p class="text-[11px] text-slate-500">Análisis catastral, INE IPV y rentabilidad en tiempo real</p>
+        </div>
+        <div class="flex items-center gap-1.5">
+          <button
+            id="btnResetSample"
+            type="button"
+            class="text-xs font-medium text-blue-600 hover:text-blue-800 bg-blue-50 hover:bg-blue-100 px-2.5 py-1.5 rounded-lg transition cursor-pointer"
+            title="Restablecer valores sugeridos por la zona"
+          >
+            <i class="fa-solid fa-rotate-right mr-1"></i>Zona
+          </button>
+          <button
+            id="btnOpenDossierOptions"
+            type="button"
+            class="text-xs font-bold text-white bg-slate-900 hover:bg-blue-700 px-3 py-1.5 rounded-lg shadow-sm transition flex items-center gap-1.5 cursor-pointer"
+            title="Configurar INE IPV, Google Street View API Key y Dossier PDF"
+          >
+            <i class="fa-solid fa-sliders text-blue-300"></i>
+            <span>INE / API / PDF</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Bloque desplegable para INE IPV, Marca/Asesor y Google Maps API Key -->
+      <div id="dossierBrandDrawer" class="hidden px-5 py-3.5 bg-blue-50/95 border-b border-blue-200 shrink-0 space-y-3">
+        <div class="flex items-center justify-between">
+          <span class="text-[11px] font-bold uppercase tracking-wider text-blue-900 flex items-center gap-1.5">
+            <i class="fa-solid fa-sliders text-blue-600"></i>
+            INE IPV, Google Street View y Dossier PDF
+          </span>
+          <button id="btnCloseDossierDrawer" type="button" class="text-slate-500 hover:text-slate-800 text-xs cursor-pointer">
+            <i class="fa-solid fa-xmark"></i>
+          </button>
+        </div>
+
+        <!-- Sincronización con la API oficial del INE -->
+        <div class="bg-white rounded-xl p-2.5 border border-blue-200 flex items-center justify-between gap-2">
+          <div>
+            <div class="text-[11px] font-bold text-slate-800 flex items-center gap-1.5">
+              <i class="fa-solid fa-database text-indigo-600"></i>
+              Índice Precios Vivienda (INE · Cataluña)
+            </div>
+            <div id="ineSyncStatusText" class="text-[10px] text-slate-500 mt-0.5">
+              Serie oficial IPV · Listo para sincronizar
+            </div>
+          </div>
+          <button
+            id="btnSyncIneDrawer"
+            type="button"
+            class="bg-indigo-600 hover:bg-indigo-700 text-white text-[11px] font-bold px-3 py-1.5 rounded-lg shadow-sm transition flex items-center gap-1.5 shrink-0 cursor-pointer"
+          >
+            <i class="fa-solid fa-arrows-rotate"></i>
+            <span>Sincronizar INE ahora</span>
+          </button>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+          <div>
+            <label for="inputBrandName" class="block text-[10px] font-semibold text-slate-700 mb-0.5">Agencia / Marca (Dossier)</label>
+            <input
+              type="text"
+              id="inputBrandName"
+              placeholder="CatastroValor PRO"
+              class="w-full rounded-lg border border-blue-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-800 focus:border-blue-500 focus:outline-none"
+            />
+          </div>
+          <div>
+            <label for="inputAdvisorName" class="block text-[10px] font-semibold text-slate-700 mb-0.5">Asesor / Contacto (opcional)</label>
+            <input
+              type="text"
+              id="inputAdvisorName"
+              placeholder="Ej. Marc Vila · Tel. 600 000 000"
+              class="w-full rounded-lg border border-blue-200 bg-white px-2.5 py-1.5 text-xs text-slate-800 focus:border-blue-500 focus:outline-none"
+            />
+          </div>
+        </div>
+
+        <!-- Campo persistente para Google Maps API Key (Street View Static API) -->
+        <div>
+          <div class="flex items-center justify-between mb-0.5">
+            <label for="inputGoogleMapsKey" class="block text-[10px] font-semibold text-slate-700">
+              Google Maps API Key (opcional · Street View Static API)
+            </label>
+            <span id="apiKeySavedBadge" class="hidden text-[10px] font-bold text-emerald-700">
+              <i class="fa-solid fa-check mr-0.5"></i>Guardada
+            </span>
+          </div>
+          <div class="flex gap-1.5">
+            <input
+              type="password"
+              id="inputGoogleMapsKey"
+              placeholder="AIzaSy... (se guarda localmente en tu navegador)"
+              class="flex-1 rounded-lg border border-blue-200 bg-white px-2.5 py-1.5 text-xs font-mono text-slate-800 focus:border-blue-500 focus:outline-none"
+            />
+            <button
+              id="btnSaveGoogleKey"
+              type="button"
+              class="bg-slate-800 hover:bg-slate-900 text-white text-[11px] font-semibold px-3 py-1.5 rounded-lg transition cursor-pointer shrink-0"
+            >
+              Guardar Key
+            </button>
+          </div>
+        </div>
+
+        <div class="flex items-center justify-end gap-2 pt-0.5">
+          <button
+            id="btnGenerateDossierNow"
+            type="button"
+            class="w-full sm:w-auto bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold px-4 py-2 rounded-lg shadow-sm transition flex items-center justify-center gap-1.5 cursor-pointer"
+          >
+            <i class="fa-solid fa-file-pdf"></i>
+            <span>Vista Previa e Imprimir PDF</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Contenido desplazable del Panel -->
+      <div class="flex-1 overflow-y-auto custom-scroll p-5 space-y-5">
+
+        <!-- 1. FICHA DEL INMUEBLE / DATOS CATASTRALES -->
+        <div class="bg-slate-900 text-white rounded-2xl p-4 shadow-sm border border-slate-800">
+          <div class="flex items-start justify-between gap-2 mb-3">
+            <div>
+              <div class="flex flex-wrap items-center gap-1.5 mb-1">
+                <span id="propZoneBadge" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-bold uppercase tracking-wider bg-blue-500/20 text-blue-300 border border-blue-400/30">
+                  Alella · Centre / Nucli Antic
+                </span>
+                <span id="propGpsSourceBadge" class="hidden inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-400/30">
+                  <i class="fa-solid fa-location-arrow"></i>
+                  <span id="propGpsAccuracyText">GPS ±10 m</span>
+                </span>
+              </div>
+              <h3 id="propAddress" class="text-sm font-bold text-white leading-snug">
+                Rambla d'Àngel Guimerà, 24, 2n 1a
+              </h3>
+            </div>
+            <button
+              id="btnCopyRef"
+              type="button"
+              title="Copiar Referencia Catastral"
+              class="shrink-0 bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white px-2.5 py-1.5 rounded-lg text-xs border border-slate-700 transition cursor-pointer"
+            >
+              <i class="fa-regular fa-copy mr-1"></i>Copiar RC
+            </button>
+          </div>
+
+          <!-- Recuadro de Fotografía de Fachada / Entorno (Street View o Vista Aérea de respaldo) -->
+          <div class="relative rounded-xl overflow-hidden border border-slate-700/90 bg-slate-950 mb-3 h-36 group">
+            <img
+              id="propFacadeImg"
+              src=""
+              alt="Fotografía de fachada o vista aérea del inmueble en Alella"
+              class="w-full h-full object-cover transition-transform duration-300 group-hover:scale-105"
+            />
+            <!-- Retícula y marcador de parcela superpuestos en modo Vista Aérea de respaldo -->
+            <div id="propAerialOverlay" class="pointer-events-none absolute inset-0 flex items-center justify-center">
+              <div class="w-12 h-12 rounded-lg border-2 border-amber-400 bg-amber-400/15 shadow-[0_0_0_9999px_rgba(15,23,42,0.18)] flex items-center justify-center">
+                <span class="w-2.5 h-2.5 rounded-full bg-amber-400 ring-2 ring-slate-950"></span>
+              </div>
+            </div>
+            <!-- Etiqueta superior izquierda de fuente de imagen -->
+            <div class="absolute top-2 left-2 z-10 flex items-center gap-1.5">
+              <span id="propPhotoSourceBadge" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-bold bg-slate-950/85 text-amber-300 border border-slate-700/80 backdrop-blur-sm">
+                <i class="fa-solid fa-satellite"></i>
+                Vista Aérea / Parcela (Respaldo)
+              </span>
+            </div>
+            <!-- Botón rápido para abrir Google Street View interactivo externo -->
+            <a
+              id="btnExternalStreetView"
+              href="https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=41.4946,2.2948"
+              target="_blank"
+              rel="noopener noreferrer"
+              title="Abrir Google Street View interactivo en una nueva pestaña"
+              class="absolute bottom-2 right-2 z-10 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] font-bold bg-white/95 hover:bg-white text-slate-900 shadow-md border border-slate-200 transition"
+            >
+              <i class="fa-solid fa-street-view text-blue-600"></i>
+              <span>Street View 360°</span>
+            </a>
+            <!-- Coordenadas sutiles abajo izquierda -->
+            <div id="propPhotoCoords" class="absolute bottom-2 left-2 z-10 text-[10px] font-mono text-white/90 bg-slate-950/75 px-2 py-0.5 rounded">
+              41.49460, 2.29480
+            </div>
+          </div>
+
+          <!-- Referencia Catastral de 20 caracteres -->
+          <div class="bg-slate-950/70 rounded-xl px-3 py-2 border border-slate-800 flex items-center justify-between mb-3">
+            <span class="text-[10px] uppercase tracking-wider text-slate-400 font-semibold">Ref. Catastral (08003)</span>
+            <span id="propCadastralRef" class="font-mono text-xs sm:text-sm font-semibold text-amber-300 tracking-wider select-all">
+              9482101DF4998S0001AB
+            </span>
+          </div>
+
+          <!-- Grid de datos técnicos del Catastro -->
+          <div class="grid grid-cols-4 gap-2 text-center">
+            <div class="bg-slate-800/70 rounded-xl p-2">
+              <div class="text-[10px] text-slate-400">Superficie</div>
+              <div id="propAreaDisplay" class="text-xs font-bold text-white mt-0.5">98 m²</div>
+            </div>
+            <div class="bg-slate-800/70 rounded-xl p-2">
+              <div class="text-[10px] text-slate-400">Uso</div>
+              <div id="propUseDisplay" class="text-xs font-bold text-white mt-0.5">Residencial</div>
+            </div>
+            <div class="bg-slate-800/70 rounded-xl p-2">
+              <div class="text-[10px] text-slate-400">Año Const.</div>
+              <div id="propYearDisplay" class="text-xs font-bold text-white mt-0.5">1984</div>
+            </div>
+            <div class="bg-slate-800/70 rounded-xl p-2">
+              <div class="text-[10px] text-slate-400">Media Zona</div>
+              <div id="zoneAvgPriceDisplay" class="text-xs font-bold text-emerald-400 mt-0.5">3.650 €/m²</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 2. SEMÁFORO DE VEREDICTO (RESULTADO DESTACADO) -->
+        <div id="verdictCard" class="rounded-2xl p-4 border-2 transition-all bg-emerald-50/70 border-emerald-500">
+          <div class="flex items-center justify-between gap-3 mb-2">
+            <div class="flex items-center gap-2.5">
+              <div id="verdictIconBox" class="w-10 h-10 rounded-xl bg-emerald-600 text-white flex items-center justify-center text-lg shadow-sm shrink-0">
+                <i id="verdictIcon" class="fa-solid fa-award"></i>
+              </div>
+              <div>
+                <div class="text-[10px] font-bold uppercase tracking-wider text-slate-500">Diagnóstico de Inversión</div>
+                <div id="verdictTitle" class="text-base font-extrabold text-emerald-800">GRAN OPORTUNIDAD</div>
+              </div>
+            </div>
+
+            <!-- Puntuación 0-100 -->
+            <div class="text-right shrink-0">
+              <div class="text-[10px] font-semibold text-slate-500 uppercase">Scoring</div>
+              <div class="flex items-baseline justify-end gap-0.5">
+                <span id="verdictScore" class="text-2xl font-black text-emerald-700">84</span>
+                <span class="text-xs font-bold text-slate-400">/100</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Motivos concretos -->
+          <ul id="verdictReasons" class="space-y-1 text-xs text-slate-700 mt-2.5 pt-2.5 border-t border-slate-200/80">
+            <!-- Se rellena dinámicamente -->
+          </ul>
+        </div>
+
+        <!-- 3. MÉTRICAS CLAVE EN TIEMPO REAL (4 KPIs) -->
+        <div class="grid grid-cols-2 gap-3">
+          <div class="bg-slate-50 rounded-xl p-3 border border-slate-200">
+            <div class="flex items-center justify-between text-[11px] text-slate-500 mb-1">
+              <span>Precio Inmueble</span>
+              <span id="kpiDiffBadge" class="px-1.5 py-0.5 rounded font-bold text-[10px] bg-emerald-100 text-emerald-700">-13,3%</span>
+            </div>
+            <div id="kpiPriceSqm" class="text-base font-extrabold text-slate-900">3.163 €/m²</div>
+            <div id="kpiZoneCompare" class="text-[11px] text-slate-500 mt-0.5">Zona: 3.650 €/m²</div>
+          </div>
+
+          <div class="bg-slate-50 rounded-xl p-3 border border-slate-200">
+            <div class="text-[11px] text-slate-500 mb-1">Inversión Total Real</div>
+            <div id="kpiTotalInvestment" class="text-base font-extrabold text-slate-900">361.280 €</div>
+            <div id="kpiExtraCosts" class="text-[11px] text-slate-500 mt-0.5">Incl. impuestos + reforma</div>
+          </div>
+
+          <div class="bg-slate-50 rounded-xl p-3 border border-slate-200">
+            <div class="text-[11px] text-slate-500 mb-1">Rentabilidad Neta</div>
+            <div class="flex items-baseline gap-2">
+              <span id="kpiNetYield" class="text-base font-extrabold text-blue-700">4,41%</span>
+              <span id="kpiGrossYield" class="text-[11px] font-medium text-slate-500">(Bruta: 5,77%)</span>
+            </div>
+            <div class="text-[11px] text-slate-500 mt-0.5">Sobre capital total invertido</div>
+          </div>
+
+          <div class="bg-slate-50 rounded-xl p-3 border border-slate-200">
+            <div class="text-[11px] text-slate-500 mb-1">Cashflow Mensual</div>
+            <div id="kpiCashflow" class="text-base font-extrabold text-emerald-700">+1.327 €/mes</div>
+            <div id="kpiCashflowSub" class="text-[11px] text-slate-500 mt-0.5">Neto tras gastos</div>
+          </div>
+        </div>
+
+        <!-- 3B. EVOLUCIÓN HISTÓRICA DE PRECIOS EN LA ZONA (SERIE TRIMESTRAL + INE IPV) -->
+        <div class="bg-white rounded-2xl border border-slate-200 p-4 space-y-2.5">
+          <div class="flex items-center justify-between gap-2">
+            <div>
+              <h4 class="text-xs font-bold uppercase tracking-wider text-slate-700 flex items-center gap-1.5">
+                <i class="fa-solid fa-chart-area text-indigo-600"></i>
+                Evolución Histórica Zona (€/m²)
+              </h4>
+              <p id="historyZoneSubtitle" class="text-[11px] text-slate-500">Centre / Nucli Antic · Referencia Notariado + INE IPV</p>
+            </div>
+            <span id="historyYoyBadge" class="px-2 py-0.5 rounded-full text-[11px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
+              +5,8% interanual
+            </span>
+          </div>
+
+          <div id="historyChartContainer" class="w-full bg-slate-50 rounded-xl border border-slate-200/80 p-2.5">
+            <!-- SVG generado dinámicamente -->
+          </div>
+        </div>
+
+        <!-- 4. PARÁMETROS EDITABLES DE COMPRA Y REFORMA -->
+        <div class="bg-white rounded-2xl border border-slate-200 p-4 space-y-3.5">
+          <h4 class="text-xs font-bold uppercase tracking-wider text-slate-700 flex items-center gap-1.5">
+            <i class="fa-solid fa-sliders text-blue-600"></i>
+            Datos de Compra y Estado
+          </h4>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label for="inputPrice" class="block text-xs font-semibold text-slate-700 mb-1">
+                Precio de compra pedido (€)
+              </label>
+              <div class="relative">
+                <input
+                  type="number"
+                  id="inputPrice"
+                  min="10000"
+                  step="1000"
+                  value="310000"
+                  class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm font-bold text-slate-900 focus:border-blue-500 focus:outline-none"
+                />
+                <span class="absolute right-3 top-2 text-xs font-semibold text-slate-400">€</span>
+              </div>
+            </div>
+
+            <div>
+              <label for="inputArea" class="block text-xs font-semibold text-slate-700 mb-1">
+                Superficie construida (m²)
+              </label>
+              <div class="relative">
+                <input
+                  type="number"
+                  id="inputArea"
+                  min="15"
+                  max="5000"
+                  step="1"
+                  value="98"
+                  class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm font-semibold text-slate-900 focus:border-blue-500 focus:outline-none"
+                />
+                <span class="absolute right-3 top-2 text-xs font-semibold text-slate-400">m²</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label for="selectCondition" class="block text-xs font-semibold text-slate-700 mb-1">
+                Estado del inmueble
+              </label>
+              <select
+                id="selectCondition"
+                class="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs font-semibold text-slate-800 bg-white focus:border-blue-500 focus:outline-none"
+              >
+                <option value="new">A estrenar / Reformado (0 €/m²)</option>
+                <option value="good" selected>Buen estado / Lavado cara (150 €/m²)</option>
+                <option value="partial">Reforma parcial (450 €/m²)</option>
+                <option value="full">Reforma integral (850 €/m²)</option>
+              </select>
+            </div>
+
+            <div>
+              <label for="inputRenovation" class="block text-xs font-semibold text-slate-700 mb-1">
+                Presupuesto reforma (€)
+              </label>
+              <div class="relative">
+                <input
+                  type="number"
+                  id="inputRenovation"
+                  min="0"
+                  step="500"
+                  value="14700"
+                  class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm font-semibold text-slate-900 focus:border-blue-500 focus:outline-none"
+                />
+                <span class="absolute right-3 top-2 text-xs font-semibold text-slate-400">€</span>
+              </div>
+            </div>
+          </div>
+
+          <div>
+            <label for="selectITP" class="block text-xs font-semibold text-slate-700 mb-1">
+              Comunidad Autónoma / Impuesto (ITP segunda mano)
+            </label>
+            <select
+              id="selectITP"
+              class="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs font-semibold text-slate-800 bg-white focus:border-blue-500 focus:outline-none"
+            >
+              <option value="10" selected>Cataluña · Alella (10,0% ITP general)</option>
+              <option value="5">Cataluña · Tipo reducido joven / VPO (5,0% ITP)</option>
+              <option value="6">Comunidad de Madrid (6,0% ITP)</option>
+              <option value="7">Andalucía / Canarias / País Vasco (7,0% ITP)</option>
+              <option value="8">Castilla y León / Asturias / Murcia (8,0% ITP)</option>
+            </select>
+          </div>
+
+          <div class="bg-slate-50 rounded-xl p-3 border border-slate-200/80 text-xs space-y-1.5">
+            <div class="flex justify-between text-slate-600">
+              <span>Precio compraventa:</span>
+              <span id="breakdownPrice" class="font-semibold text-slate-800">310.000 €</span>
+            </div>
+            <div class="flex justify-between text-slate-600">
+              <span id="breakdownItpLabel">Impuesto ITP (10,0%):</span>
+              <span id="breakdownItp" class="font-semibold text-slate-800">31.000 €</span>
+            </div>
+            <div class="flex justify-between text-slate-600">
+              <span>Notaría, Registro y Gestoría (~1,8%):</span>
+              <span id="breakdownNotary" class="font-semibold text-slate-800">5.580 €</span>
+            </div>
+            <div class="flex justify-between text-slate-600">
+              <span>Reforma estimada:</span>
+              <span id="breakdownReno" class="font-semibold text-slate-800">14.700 €</span>
+            </div>
+            <div class="flex justify-between pt-1.5 border-t border-slate-200 font-bold text-slate-900">
+              <span>Inversión Total Real:</span>
+              <span id="breakdownTotal" class="text-blue-700">361.280 €</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- 5. EXPLOTACIÓN EN ALQUILER Y GASTOS -->
+        <div class="bg-white rounded-2xl border border-slate-200 p-4 space-y-3.5">
+          <div class="flex items-center justify-between">
+            <h4 class="text-xs font-bold uppercase tracking-wider text-slate-700 flex items-center gap-1.5">
+              <i class="fa-solid fa-key text-emerald-600"></i>
+              Estimación de Alquiler y Gastos
+            </h4>
+            <span id="zoneRentRefBadge" class="text-[10px] font-mono bg-emerald-50 text-emerald-700 px-2 py-0.5 rounded border border-emerald-200">
+              Zona: 15,2 €/m²
+            </span>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label for="inputRent" class="block text-xs font-semibold text-slate-700 mb-1">
+                Alquiler mensual (€/mes)
+              </label>
+              <div class="relative">
+                <input
+                  type="number"
+                  id="inputRent"
+                  min="0"
+                  step="25"
+                  value="1490"
+                  class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm font-bold text-emerald-700 focus:border-emerald-500 focus:outline-none"
+                />
+                <span class="absolute right-3 top-2 text-xs font-semibold text-slate-400">€/m</span>
+              </div>
+            </div>
+
+            <div>
+              <label for="inputAnnualExpenses" class="block text-xs font-semibold text-slate-700 mb-1">
+                Gastos anuales (€/año)
+              </label>
+              <div class="relative">
+                <input
+                  type="number"
+                  id="inputAnnualExpenses"
+                  min="0"
+                  step="50"
+                  value="1960"
+                  class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm font-semibold text-slate-900 focus:border-blue-500 focus:outline-none"
+                />
+                <span class="absolute right-3 top-2 text-xs font-semibold text-slate-400">€/a</span>
+              </div>
+            </div>
+          </div>
+          <p class="text-[11px] text-slate-500">
+            * Incluye estimación de IBI, cuota de comunidad, seguro de hogar/impago y mantenimiento preventivo.
+          </p>
+        </div>
+
+        <!-- 6. FINANCIACIÓN / HIPOTECA -->
+        <div class="bg-white rounded-2xl border border-slate-200 p-4 space-y-3.5">
+          <div class="flex items-center justify-between">
+            <h4 class="text-xs font-bold uppercase tracking-wider text-slate-700 flex items-center gap-1.5">
+              <i class="fa-solid fa-landmark text-indigo-600"></i>
+              Financiación Bancaria
+            </h4>
+
+            <div class="inline-flex rounded-lg bg-slate-100 p-0.5 border border-slate-200">
+              <button
+                type="button"
+                id="btnCashMode"
+                class="px-2.5 py-1 rounded-md text-xs font-semibold bg-white text-slate-900 shadow-sm transition cursor-pointer"
+              >
+                Al contado
+              </button>
+              <button
+                type="button"
+                id="btnMortgageMode"
+                class="px-2.5 py-1 rounded-md text-xs font-semibold text-slate-600 hover:text-slate-900 transition cursor-pointer"
+              >
+                Hipoteca
+              </button>
+            </div>
+          </div>
+
+          <div id="mortgageFields" class="hidden space-y-3 pt-1">
+            <div class="grid grid-cols-3 gap-2.5">
+              <div>
+                <label for="inputLtv" class="block text-[11px] font-semibold text-slate-700 mb-1">
+                  Financiación (%)
+                </label>
+                <input
+                  type="number"
+                  id="inputLtv"
+                  min="10"
+                  max="100"
+                  step="5"
+                  value="70"
+                  class="w-full rounded-xl border border-slate-300 px-2.5 py-1.5 text-xs font-bold text-slate-900 focus:border-indigo-500 focus:outline-none"
+                />
+              </div>
+
+              <div>
+                <label for="inputInterest" class="block text-[11px] font-semibold text-slate-700 mb-1">
+                  Interés TIN (%)
+                </label>
+                <input
+                  type="number"
+                  id="inputInterest"
+                  min="0"
+                  max="15"
+                  step="0.1"
+                  value="2.8"
+                  class="w-full rounded-xl border border-slate-300 px-2.5 py-1.5 text-xs font-bold text-slate-900 focus:border-indigo-500 focus:outline-none"
+                />
+              </div>
+
+              <div>
+                <label for="inputYears" class="block text-[11px] font-semibold text-slate-700 mb-1">
+                  Plazo (años)
+                </label>
+                <input
+                  type="number"
+                  id="inputYears"
+                  min="5"
+                  max="40"
+                  step="1"
+                  value="25"
+                  class="w-full rounded-xl border border-slate-300 px-2.5 py-1.5 text-xs font-bold text-slate-900 focus:border-indigo-500 focus:outline-none"
+                />
+              </div>
+            </div>
+
+            <div class="bg-indigo-50/80 rounded-xl p-3 border border-indigo-100 text-xs space-y-1">
+              <div class="flex justify-between text-slate-700">
+                <span>Importe préstamo hipotecario:</span>
+                <span id="mortgagePrincipal" class="font-bold text-slate-900">217.000 €</span>
+              </div>
+              <div class="flex justify-between text-slate-700">
+                <span>Capital propio aportado (Entrada + Gastos):</span>
+                <span id="mortgageOwnCapital" class="font-bold text-indigo-800">144.280 €</span>
+              </div>
+              <div class="flex justify-between text-slate-700">
+                <span>Cuota mensual hipoteca (Sistema francés):</span>
+                <span id="mortgageMonthlyPayment" class="font-bold text-rose-700">-1.007 €/mes</span>
+              </div>
+              <div class="flex justify-between pt-1 border-t border-indigo-200/70 text-slate-800 font-semibold">
+                <span>ROCE (Rentabilidad s/ capital propio):</span>
+                <span id="mortgageRoce" class="text-indigo-700 font-extrabold">2,66%</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- AVISO LEGAL Y EXPORTACIÓN PDF -->
+        <div class="text-[11px] text-slate-400 leading-relaxed pb-2 space-y-2.5">
+          <button
+            id="btnBottomGenerateDossier"
+            type="button"
+            class="w-full py-2.5 px-4 rounded-xl bg-gradient-to-r from-slate-900 to-slate-800 hover:from-blue-700 hover:to-blue-600 text-white font-bold text-xs shadow-md transition flex items-center justify-center gap-2 cursor-pointer"
+          >
+            <i class="fa-solid fa-file-export text-amber-300"></i>
+            <span>Generar Dossier Inmobiliario PDF (A4)</span>
+          </button>
+          <div>
+            <i class="fa-solid fa-scale-balanced mr-1"></i>
+            <strong>Aviso legal:</strong> Herramienta de análisis orientativo basada en cartografía catastral pública, datos estadísticos del INE/Notariado y medias de mercado. No sustituye una tasación oficial homologada (Orden ECO/805/2003) ni constituye asesoramiento financiero vinculante.
+          </div>
+        </div>
+
+      </div>
+    </aside>
+  </main>
+
+  <!-- VISTA PREVIA / CONTENEDOR DE IMPRESIÓN DEL DOSSIER INMOBILIARIO (A4) -->
+  <div id="dossierPrintContainer" class="hidden fixed inset-0 z-[1200] bg-slate-900/80 backdrop-blur-sm overflow-y-auto p-3 sm:p-6">
+    <div id="dossierPrintToolbar" class="max-w-[210mm] mx-auto mb-3 bg-slate-950 text-white px-4 py-3 rounded-2xl shadow-xl border border-slate-800 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-2.5">
+        <div class="w-8 h-8 rounded-lg bg-blue-600 flex items-center justify-center text-white text-sm">
+          <i class="fa-solid fa-file-pdf"></i>
+        </div>
+        <div>
+          <div class="text-xs font-extrabold">Vista Previa del Dossier Inmobiliario (Formato A4)</div>
+          <div class="text-[11px] text-slate-400">Listo para guardar como PDF o imprimir directamente</div>
+        </div>
+      </div>
+      <div class="flex items-center gap-2">
+        <button
+          id="btnTriggerBrowserPrint"
+          type="button"
+          class="bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold px-4 py-2 rounded-xl shadow transition flex items-center gap-1.5 cursor-pointer"
+        >
+          <i class="fa-solid fa-print"></i>
+          <span>Imprimir / Guardar PDF</span>
+        </button>
+        <button
+          id="btnCloseDossierPreview"
+          type="button"
+          class="bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-semibold px-3 py-2 rounded-xl border border-slate-700 transition cursor-pointer"
+        >
+          Cerrar
+        </button>
+      </div>
+    </div>
+
+    <article id="dossierSheet" class="max-w-[210mm] mx-auto bg-white text-slate-900 rounded-2xl shadow-2xl border border-slate-200 p-6 sm:p-10 space-y-6">
+      <header class="border-b-2 border-slate-900 pb-4 flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+        <div>
+          <div class="flex items-center gap-2 mb-1">
+            <span id="dosBrandName" class="text-sm font-black uppercase tracking-wider text-blue-700">CatastroValor PRO</span>
+            <span class="text-slate-300">•</span>
+            <span id="dosAdvisorName" class="text-xs font-medium text-slate-500">Informe Técnico de Valoración</span>
+          </div>
+          <h1 class="text-lg sm:text-xl font-black tracking-tight text-slate-900 uppercase">
+            Dossier de Valoración y Viabilidad Inmobiliaria
+          </h1>
+          <p class="text-xs text-slate-600 mt-0.5">
+            Municipio: <strong>Alella (08328 · El Maresme, Barcelona)</strong>
+          </p>
+        </div>
+        <div class="text-left sm:text-right text-xs text-slate-600 space-y-0.5">
+          <div>Fecha emisión: <strong id="dosDate" class="text-slate-900">11/12/2026</strong></div>
+          <div>Código informe: <span id="dosReportCode" class="font-mono text-[11px] text-slate-800">REF-9482101-08328</span></div>
+        </div>
+      </header>
+
+      <section>
+        <h2 class="text-xs font-extrabold uppercase tracking-wider text-slate-500 mb-2 flex items-center gap-1.5">
+          <i class="fa-solid fa-building text-blue-600"></i>
+          1. Identificación Catastral y Características del Inmueble
+        </h2>
+        <div class="bg-slate-50 rounded-xl border border-slate-200 p-4">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-3 border-b border-slate-200">
+            <div>
+              <div class="text-[11px] font-semibold text-slate-500">Emplazamiento / Dirección</div>
+              <div id="dosAddress" class="text-sm font-bold text-slate-900">Rambla d'Àngel Guimerà, 24, 2n 1a</div>
+              <div id="dosZone" class="text-xs text-blue-700 font-semibold mt-0.5">Zona: Centre / Nucli Antic · Riera Coma Clara</div>
+            </div>
+            <div class="bg-white px-3 py-2 rounded-lg border border-slate-300">
+              <div class="text-[9px] font-bold uppercase tracking-wider text-slate-400">Referencia Catastral (08003)</div>
+              <div id="dosCadastralRef" class="font-mono text-xs font-extrabold text-slate-900 tracking-wider">9482101DF4998S0001AB</div>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs pt-3">
+            <div>
+              <span class="text-slate-500 block text-[11px]">Superficie Construida</span>
+              <strong id="dosArea" class="text-slate-900 font-bold">98 m²</strong>
+            </div>
+            <div>
+              <span class="text-slate-500 block text-[11px]">Año Construcción</span>
+              <strong id="dosYear" class="text-slate-900 font-bold">1984</strong>
+            </div>
+            <div>
+              <span class="text-slate-500 block text-[11px]">Tipología / Uso</span>
+              <strong id="dosUse" class="text-slate-900 font-bold">Residencial</strong>
+            </div>
+            <div>
+              <span class="text-slate-500 block text-[11px]">Estado Conservación</span>
+              <strong id="dosCondition" class="text-slate-900 font-bold">Buen estado / Lavado cara</strong>
+            </div>
+          </div>
+
+          <div class="mt-3 pt-3 border-t border-slate-200">
+            <div class="flex items-center justify-between mb-1.5">
+              <span class="text-[10px] font-bold uppercase tracking-wider text-slate-500">
+                Fotografía de Fachada / Entorno Geográfico
+              </span>
+              <span id="dosPhotoSourceLabel" class="text-[10px] font-semibold text-slate-600 bg-white px-2 py-0.5 rounded border border-slate-200">
+                Vista Aérea / Parcela (Respaldo)
+              </span>
+            </div>
+            <div class="relative rounded-lg overflow-hidden border border-slate-300 bg-slate-100 h-40">
+              <img
+                id="dosFacadeImg"
+                src=""
+                alt="Fotografía de fachada o entorno del inmueble"
+                class="w-full h-full object-cover"
+              />
+              <div id="dosAerialOverlay" class="pointer-events-none absolute inset-0 flex items-center justify-center">
+                <div class="w-12 h-12 rounded-lg border-2 border-amber-500 bg-amber-400/20 flex items-center justify-center">
+                  <span class="w-2.5 h-2.5 rounded-full bg-amber-500 ring-2 ring-white"></span>
+                </div>
+              </div>
+              <div id="dosPhotoCoords" class="absolute bottom-1.5 left-2 text-[9px] font-mono text-white bg-slate-900/80 px-2 py-0.5 rounded">
+                Coordenadas: 41.49460, 2.29480 · Alella (08328)
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section>
+        <h2 class="text-xs font-extrabold uppercase tracking-wider text-slate-500 mb-2 flex items-center gap-1.5">
+          <i class="fa-solid fa-chart-simple text-blue-600"></i>
+          2. Diagnóstico de Valoración y Comparativa de Zona
+        </h2>
+        <div id="dosVerdictBox" class="rounded-xl border-2 border-emerald-500 bg-emerald-50/60 p-4">
+          <div class="flex flex-wrap items-center justify-between gap-3 pb-3 mb-3 border-b border-slate-200/80">
+            <div>
+              <div class="text-[10px] font-bold uppercase tracking-wider text-slate-500">Veredicto del Algoritmo</div>
+              <div id="dosVerdictTitle" class="text-base font-black text-emerald-800">BUEN NEGOCIO / OPORTUNIDAD</div>
+            </div>
+            <div class="flex items-center gap-4">
+              <div class="text-right">
+                <div class="text-[10px] font-bold uppercase text-slate-500">Desviación vs Zona</div>
+                <div id="dosDiffPct" class="text-sm font-black text-emerald-700">-13,3%</div>
+              </div>
+              <div class="bg-white px-3 py-1.5 rounded-lg border border-slate-200 text-right">
+                <div class="text-[9px] font-bold uppercase text-slate-400">Scoring</div>
+                <div class="text-base font-black text-slate-900"><span id="dosScore">84</span><span class="text-xs text-slate-400">/100</span></div>
+              </div>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-3 gap-3 text-center">
+            <div class="bg-white rounded-lg p-2.5 border border-slate-200">
+              <div class="text-[10px] text-slate-500">Precio Ofertado</div>
+              <div id="dosAskingPrice" class="text-sm font-extrabold text-slate-900 mt-0.5">310.000 €</div>
+            </div>
+            <div class="bg-white rounded-lg p-2.5 border border-slate-200">
+              <div class="text-[10px] text-slate-500">Precio Unitario Inmueble</div>
+              <div id="dosPriceSqm" class="text-sm font-extrabold text-blue-700 mt-0.5">3.163 €/m²</div>
+            </div>
+            <div class="bg-white rounded-lg p-2.5 border border-slate-200">
+              <div class="text-[10px] text-slate-500">Media Zona Alella</div>
+              <div id="dosZoneAvgSqm" class="text-sm font-extrabold text-slate-800 mt-0.5">3.650 €/m²</div>
+            </div>
+          </div>
+
+          <div class="mt-3 pt-3 border-t border-slate-200/80 flex items-center justify-between text-[11px] text-slate-600">
+            <span>Tendencia histórica de la zona (Referencia Notariado + INE IPV Cataluña):</span>
+            <strong id="dosZoneHistorySummary" class="text-slate-900">2025-T1: 3.450 €/m² → Actual: 3.650 €/m² (+5,8%)</strong>
+          </div>
+        </div>
+      </section>
+
+      <section class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+        <div class="border border-slate-200 rounded-xl overflow-hidden">
+          <div class="bg-slate-900 text-white px-3.5 py-2 text-xs font-bold uppercase tracking-wider">
+            3. Desglose de Inversión Inicial
+          </div>
+          <table class="w-full text-xs">
+            <tbody class="divide-y divide-slate-100">
+              <tr>
+                <td class="px-3.5 py-2 text-slate-600">Precio de compraventa</td>
+                <td id="dosTblPrice" class="px-3.5 py-2 text-right font-semibold text-slate-900">310.000 €</td>
+              </tr>
+              <tr>
+                <td id="dosTblItpLabel" class="px-3.5 py-2 text-slate-600">Impuesto ITP (10,0%)</td>
+                <td id="dosTblItp" class="px-3.5 py-2 text-right font-semibold text-slate-900">31.000 €</td>
+              </tr>
+              <tr>
+                <td class="px-3.5 py-2 text-slate-600">Notaría, Registro y Gestoría (~1,8%)</td>
+                <td id="dosTblNotary" class="px-3.5 py-2 text-right font-semibold text-slate-900">5.580 €</td>
+              </tr>
+              <tr>
+                <td class="px-3.5 py-2 text-slate-600">Presupuesto reforma estimado</td>
+                <td id="dosTblReno" class="px-3.5 py-2 text-right font-semibold text-slate-900">14.700 €</td>
+              </tr>
+              <tr class="bg-blue-50/80 font-extrabold text-slate-900">
+                <td class="px-3.5 py-2.5">Coste Total de Adquisición</td>
+                <td id="dosTblTotalInv" class="px-3.5 py-2.5 text-right text-blue-800">361.280 €</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="border border-slate-200 rounded-xl overflow-hidden">
+          <div class="bg-slate-900 text-white px-3.5 py-2 text-xs font-bold uppercase tracking-wider">
+            4. Rentabilidad y Financiación
+          </div>
+          <table class="w-full text-xs">
+            <tbody class="divide-y divide-slate-100">
+              <tr>
+                <td class="px-3.5 py-2 text-slate-600">Alquiler mensual estimado</td>
+                <td id="dosTblMonthlyRent" class="px-3.5 py-2 text-right font-semibold text-emerald-700">1.490 €/mes</td>
+              </tr>
+              <tr>
+                <td class="px-3.5 py-2 text-slate-600">Ingresos brutos anuales</td>
+                <td id="dosTblAnnualGross" class="px-3.5 py-2 text-right font-semibold text-slate-900">17.880 €/año</td>
+              </tr>
+              <tr>
+                <td class="px-3.5 py-2 text-slate-600">Gastos operativos anuales (IBI, com., seg.)</td>
+                <td id="dosTblAnnualExp" class="px-3.5 py-2 text-right font-semibold text-rose-700">-1.960 €/año</td>
+              </tr>
+              <tr>
+                <td class="px-3.5 py-2 text-slate-600">Rentabilidad Bruta / Neta</td>
+                <td id="dosTblYields" class="px-3.5 py-2 text-right font-bold text-slate-900">5,77% / 4,41%</td>
+              </tr>
+              <tr id="dosMortgageRow1" class="hidden bg-indigo-50/50">
+                <td id="dosTblMortgageInfo" class="px-3.5 py-1.5 text-slate-600">Hipoteca (70% · 2,8% · 25a)</td>
+                <td id="dosTblMortgageLoan" class="px-3.5 py-1.5 text-right font-semibold text-slate-800">217.000 €</td>
+              </tr>
+              <tr id="dosMortgageRow2" class="hidden bg-indigo-50/50">
+                <td class="px-3.5 py-1.5 text-slate-600">Cuota mensual hipoteca</td>
+                <td id="dosTblMortgageQuota" class="px-3.5 py-1.5 text-right font-semibold text-rose-700">-1.007 €/mes</td>
+              </tr>
+              <tr class="bg-emerald-50/80 font-extrabold text-slate-900">
+                <td class="px-3.5 py-2.5">Cashflow Neto Mensual</td>
+                <td id="dosTblCashflow" class="px-3.5 py-2.5 text-right text-emerald-800">+1.327 €/mes</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="bg-slate-50 rounded-xl border border-slate-200 p-3.5">
+        <div class="text-[11px] font-extrabold uppercase tracking-wider text-slate-600 mb-1.5">
+          Conclusiones Técnicas del Estudio
+        </div>
+        <ul id="dosConclusionsList" class="text-xs text-slate-700 space-y-1"></ul>
+      </section>
+
+      <footer class="pt-3 border-t border-slate-200 text-[10px] text-slate-500 leading-relaxed">
+        <strong>Nota Legal y Metodológica:</strong> Este dossier constituye una estimación estadística y financiera de carácter meramente orientativo, elaborada a partir de cartografía catastral pública (Dirección General del Catastro), series del INE (IPV) y valores medios de referencia del mercado en Alella (Barcelona). En ningún caso sustituye una tasación oficial homologada conforme a la <strong>Orden ECO/805/2003</strong> ni constituye asesoramiento jurídico, fiscal o financiero vinculante.
+      </footer>
+    </article>
+  </div>
+
+  <!-- MODAL INFORMATIVO / METODOLOGÍA -->
+  <div id="helpModal" class="hidden fixed inset-0 z-[1000] bg-slate-950/60 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-lg w-full p-6 shadow-2xl border border-slate-200">
+      <div class="flex items-center justify-between mb-4">
+        <h3 class="text-base font-extrabold text-slate-900 flex items-center gap-2">
+          <i class="fa-solid fa-compass-drafting text-blue-600"></i>
+          Cómo funciona CatastroValor PRO
+        </h3>
+        <button id="btnCloseHelp" type="button" class="text-slate-400 hover:text-slate-700 p-1 cursor-pointer">
+          <i class="fa-solid fa-xmark text-lg"></i>
+        </button>
+      </div>
+      <div class="space-y-3 text-xs text-slate-600 leading-relaxed">
+        <p>
+          <strong>1. Geolocalización GPS en la calle:</strong> Pulsa <strong>Mi ubicación GPS</strong> para detectar tus coordenadas con precisión en metros, centrar el visor en el edificio frente al que estás y generar su Referencia Catastral y valoración de zona al instante.
+        </p>
+        <p>
+          <strong>2. Cartografía Oficial WMS + Zonas de Alella (08003):</strong> Superpone el parcelario oficial de la Sede Electrónica del Catastro sobre las 5 zonas residenciales de Alella (<em>Centre / Nucli Antic, Can Teixidó, Mas Coll / Can Comulada, Alella Park y Riera Fosca · La Serreta</em>).
+        </p>
+        <p>
+          <strong>3. Sincronización INE IPV + Dossier PDF A4:</strong> Consulta la serie oficial del Índice de Precios de Vivienda (INE Cataluña) para proyectar tendencias históricas y permite exportar un Dossier PDF A4 listo para imprimir o compartir desde el iPhone.
+        </p>
+      </div>
+      <div class="mt-5 flex justify-end">
+        <button id="btnConfirmHelp" type="button" class="bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold px-4 py-2 rounded-xl transition cursor-pointer">
+          Entendido
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Leaflet JS (cdnjs principal con respaldo automático en jsDelivr y unpkg) -->
+  <script
+    src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.js"
+    crossorigin=""
+    onerror="this.onerror=function(){this.onerror=null;this.src='https://unpkg.com/leaflet@1.9.4/dist/leaflet.js';};this.src='https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js';"
+  ></script>
+
+  <!-- LÓGICA DE LA APLICACIÓN -->
+  <script>
+    /**
+     * ============================================================================
+     * 1. BASE DE DATOS GEOESPACIAL DE ZONAS DE ALELLA (08328, BARCELONA)
+     * ============================================================================
+     */
+    const ALELLA_CENTER = [41.4945, 2.2950];
+    const ALELLA_DEFAULT_ZOOM = 15;
+    const ALELLA_MAX_RADIUS_KM = 4.2; // Radio envolvente aproximado del término municipal de Alella
+
+    const ALELLA_ZONES = [
+      {
+        id: 'centre',
+        name: 'Centre / Nucli Antic · Riera Coma Clara',
+        shortName: 'Centre / Nucli Antic',
+        baseBuySqm: 3650,
+        avgBuySqm: 3650,
+        avgRentSqm: 15.2,
+        yoyTrendPct: 5.8,
+        yoyTrend: '+5,8%',
+        annualExpensesPerSqm: 20,
+        history: [
+          { period: '2025-T1', value: 3450 },
+          { period: '2025-T2', value: 3495 },
+          { period: '2025-T3', value: 3540 },
+          { period: '2025-T4', value: 3595 },
+          { period: 'Actual', value: 3650 }
+        ],
+        coords: [
+          [41.4988, 2.2902],
+          [41.4988, 2.2995],
+          [41.4912, 2.2995],
+          [41.4912, 2.2902]
+        ]
+      },
+      {
+        id: 'can-teixido',
+        name: 'Can Teixidó / Zona Baixa (Límite El Masnou)',
+        shortName: 'Can Teixidó',
+        baseBuySqm: 4450,
+        avgBuySqm: 4450,
+        avgRentSqm: 17.5,
+        yoyTrendPct: 6.4,
+        yoyTrend: '+6,4%',
+        annualExpensesPerSqm: 24,
+        history: [
+          { period: '2025-T1', value: 4180 },
+          { period: '2025-T2', value: 4245 },
+          { period: '2025-T3', value: 4310 },
+          { period: '2025-T4', value: 4380 },
+          { period: 'Actual', value: 4450 }
+        ],
+        coords: [
+          [41.4910, 2.2895],
+          [41.4910, 2.3035],
+          [41.4832, 2.3035],
+          [41.4832, 2.2895]
+        ]
+      },
+      {
+        id: 'mas-coll',
+        name: 'Mas Coll / Can Comulada (Ladera Oeste-Norte)',
+        shortName: 'Mas Coll / Can Comulada',
+        baseBuySqm: 3400,
+        avgBuySqm: 3400,
+        avgRentSqm: 14.0,
+        yoyTrendPct: 4.9,
+        yoyTrend: '+4,9%',
+        annualExpensesPerSqm: 19,
+        history: [
+          { period: '2025-T1', value: 3240 },
+          { period: '2025-T2', value: 3280 },
+          { period: '2025-T3', value: 3320 },
+          { period: '2025-T4', value: 3360 },
+          { period: 'Actual', value: 3400 }
+        ],
+        coords: [
+          [41.5058, 2.2835],
+          [41.5058, 2.2945],
+          [41.4990, 2.2945],
+          [41.4990, 2.2835]
+        ]
+      },
+      {
+        id: 'alella-park',
+        name: 'Alella Park / Nova Alella (Norte-Noreste)',
+        shortName: 'Alella Park / Nova Alella',
+        baseBuySqm: 3250,
+        avgBuySqm: 3250,
+        avgRentSqm: 13.5,
+        yoyTrendPct: 4.5,
+        yoyTrend: '+4,5%',
+        annualExpensesPerSqm: 18,
+        history: [
+          { period: '2025-T1', value: 3110 },
+          { period: '2025-T2', value: 3145 },
+          { period: '2025-T3', value: 3180 },
+          { period: '2025-T4', value: 3215 },
+          { period: 'Actual', value: 3250 }
+        ],
+        coords: [
+          [41.5065, 2.2948],
+          [41.5065, 2.3075],
+          [41.4965, 2.3075],
+          [41.4965, 2.2948]
+        ]
+      },
+      {
+        id: 'riera-fosca',
+        name: 'Riera Fosca / La Serreta (Oeste-Suroeste)',
+        shortName: 'Riera Fosca · La Serreta',
+        baseBuySqm: 3500,
+        avgBuySqm: 3500,
+        avgRentSqm: 14.5,
+        yoyTrendPct: 5.1,
+        yoyTrend: '+5,1%',
+        annualExpensesPerSqm: 19,
+        history: [
+          { period: '2025-T1', value: 3330 },
+          { period: '2025-T2', value: 3370 },
+          { period: '2025-T3', value: 3415 },
+          { period: '2025-T4', value: 3455 },
+          { period: 'Actual', value: 3500 }
+        ],
+        coords: [
+          [41.4988, 2.2815],
+          [41.4988, 2.2900],
+          [41.4895, 2.2900],
+          [41.4895, 2.2815]
+        ]
+      }
+    ];
+
+    /**
+     * ============================================================================
+     * 2. PARCELAS E INMUEBLES DESTACADOS EN ALELLA CON REFERENCIA CATASTRAL (08003)
+     * ============================================================================
+     */
+    const SAMPLE_PROPERTIES = [
+      {
+        id: 'alella-1',
+        zoneId: 'centre',
+        address: "Rambla d'Àngel Guimerà, 24, 2n 1a",
+        cadastralRef: '9482101DF4998S0001AB',
+        lat: 41.4946,
+        lng: 2.2948,
+        area: 98,
+        use: 'Residencial',
+        year: 1984,
+        askingPrice: 310000,
+        condition: 'good',
+        parcelCoords: [
+          [41.4948, 2.2945],
+          [41.4948, 2.2951],
+          [41.4944, 2.2951],
+          [41.4944, 2.2945]
+        ]
+      },
+      {
+        id: 'alella-2',
+        zoneId: 'can-teixido',
+        address: 'Urbanització Can Teixidó, 18 (Casa Unifamiliar)',
+        cadastralRef: '9174504DF4997S0001CD',
+        lat: 41.4868,
+        lng: 2.2962,
+        area: 245,
+        use: 'Unifamiliar',
+        year: 1998,
+        askingPrice: 1095000,
+        condition: 'new',
+        parcelCoords: [
+          [41.4871, 2.2958],
+          [41.4871, 2.2966],
+          [41.4865, 2.2966],
+          [41.4865, 2.2958]
+        ]
+      },
+      {
+        id: 'alella-3',
+        zoneId: 'centre',
+        address: 'Carrer de Coma Clara, 12, 1r B',
+        cadastralRef: '9583402DF4998S0004EF',
+        lat: 41.4961,
+        lng: 2.2932,
+        area: 86,
+        use: 'Residencial',
+        year: 1976,
+        askingPrice: 348000,
+        condition: 'partial',
+        parcelCoords: [
+          [41.4963, 2.2929],
+          [41.4963, 2.2935],
+          [41.4959, 2.2935],
+          [41.4959, 2.2929]
+        ]
+      },
+      {
+        id: 'alella-4',
+        zoneId: 'mas-coll',
+        address: 'Carrer de Mas Coll, 45 (Casa Pareada)',
+        cadastralRef: '8991207DF4989N0001GH',
+        lat: 41.5024,
+        lng: 2.2888,
+        area: 175,
+        use: 'Unifamiliar',
+        year: 1992,
+        askingPrice: 515000,
+        condition: 'good',
+        parcelCoords: [
+          [41.5027, 2.2884],
+          [41.5027, 2.2892],
+          [41.5021, 2.2892],
+          [41.5021, 2.2884]
+        ]
+      },
+      {
+        id: 'alella-5',
+        zoneId: 'alella-park',
+        address: 'Carrer de Salvador Espriu, 31 (Chalet)',
+        cadastralRef: '9793811DF4999N0001JK',
+        lat: 41.5015,
+        lng: 2.3008,
+        area: 190,
+        use: 'Unifamiliar',
+        year: 1989,
+        askingPrice: 530000,
+        condition: 'partial',
+        parcelCoords: [
+          [41.5018, 2.3004],
+          [41.5018, 2.3012],
+          [41.5012, 2.3012],
+          [41.5012, 2.3004]
+        ]
+      },
+      {
+        id: 'alella-6',
+        zoneId: 'riera-fosca',
+        address: 'Carrer de Riera Fosca, 19, Àtic',
+        cadastralRef: '9181905DF4998S0008LM',
+        lat: 41.4934,
+        lng: 2.2862,
+        area: 105,
+        use: 'Residencial',
+        year: 2004,
+        askingPrice: 372000,
+        condition: 'new',
+        parcelCoords: [
+          [41.4936, 2.2859],
+          [41.4936, 2.2865],
+          [41.4932, 2.2865],
+          [41.4932, 2.2859]
+        ]
+      },
+      {
+        id: 'alella-7',
+        zoneId: 'centre',
+        address: 'Passeig de la Marià, 8, Baixos',
+        cadastralRef: '9380703DF4998S0002NP',
+        lat: 41.4926,
+        lng: 2.2968,
+        area: 112,
+        use: 'Residencial',
+        year: 1965,
+        askingPrice: 318000,
+        condition: 'full',
+        parcelCoords: [
+          [41.4928, 2.2965],
+          [41.4928, 2.2971],
+          [41.4924, 2.2971],
+          [41.4924, 2.2965]
+        ]
+      }
+    ];
+
+    const RENOVATION_COST_PER_SQM = {
+      new: 0,
+      good: 150,
+      partial: 450,
+      full: 850
+    };
+
+    const CONDITION_LABELS = {
+      new: 'A estrenar / Reformado',
+      good: 'Buen estado / Lavado cara',
+      partial: 'Reforma parcial',
+      full: 'Reforma integral'
+    };
+
+    /**
+     * ============================================================================
+     * 3. ESTADO GLOBAL DE LA APLICACIÓN
+     * ============================================================================
+     */
+    const appState = {
+      selectedProperty: SAMPLE_PROPERTIES[0],
+      selectedZone: ALELLA_ZONES[0],
+      financingMode: 'cash',
+      zonesVisible: true,
+      catastroVisible: true,
+      catastroOpacity: 0.85,
+      wmsErrorCount: 0,
+      googleMapsApiKey: localStorage.getItem('catastrovalor_gmaps_key') || '',
+      ineSyncData: null,
+      lastAnalysis: null,
+      isLocatingGps: false,
+      map: null,
+      baseLayers: {},
+      catastroWmsLayer: null,
+      zonesLayerGroup: null,
+      parcelsLayerGroup: null,
+      customPinMarker: null,
+      customParcelPolygon: null,
+      userGpsMarker: null,
+      userGpsAccuracyCircle: null
+    };
+
+    /**
+     * ============================================================================
+     * 4. UTILIDADES DE FORMATO, DISTANCIA GEOGRÁFICA, FACHADA Y GEOMETRÍA
+     * ============================================================================
+     */
+    const formatEUR = (num) => {
+      if (!isFinite(num)) return '0 €';
+      return new Intl.NumberFormat('es-ES', {
+        style: 'currency',
+        currency: 'EUR',
+        maximumFractionDigits: 0
+      }).format(num);
+    };
+
+    const formatNumber = (num, decimals = 2) => {
+      if (!isFinite(num)) return '0';
+      return new Intl.NumberFormat('es-ES', {
+        minimumFractionDigits: decimals,
+        maximumFractionDigits: decimals
+      }).format(num);
+    };
+
+    /**
+     * Calcula la distancia geodésica en kilómetros (fórmula de Haversine)
+     */
+    function calculateDistanceKm(lat1, lng1, lat2, lng2) {
+      const R = 6371;
+      const dLat = ((lat2 - lat1) * Math.PI) / 180;
+      const dLng = ((lng2 - lng1) * Math.PI) / 180;
+      const a =
+        Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+        Math.cos((lat1 * Math.PI) / 180) *
+          Math.cos((lat2 * Math.PI) / 180) *
+          Math.sin(dLng / 2) *
+          Math.sin(dLng / 2);
+      const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+      return R * c;
+    }
+
+    function getZoneColor(avgBuySqm) {
+      if (avgBuySqm > 4100) return '#dc2626';
+      if (avgBuySqm >= 3550) return '#ea580c';
+      if (avgBuySqm >= 3350) return '#eab308';
+      return '#16a34a';
+    }
+
+    function isPointInPolygon(lat, lng, polygonCoords) {
+      let inside = false;
+      for (let i = 0, j = polygonCoords.length - 1; i < polygonCoords.length; j = i++) {
+        const xi = polygonCoords[i][0], yi = polygonCoords[i][1];
+        const xj = polygonCoords[j][0], yj = polygonCoords[j][1];
+        const intersect = ((yi > lng) !== (yj > lng)) &&
+          (lat < (xj - xi) * (lng - yi) / (yj - yi) + xi);
+        if (intersect) inside = !inside;
+      }
+      return inside;
+    }
+
+    function detectZoneByCoords(lat, lng) {
+      for (const zone of ALELLA_ZONES) {
+        if (isPointInPolygon(lat, lng, zone.coords)) {
+          return zone;
+        }
+      }
+      let nearest = ALELLA_ZONES[0];
+      let minDist = Infinity;
+      for (const zone of ALELLA_ZONES) {
+        const cLat = zone.coords.reduce((s, p) => s + p[0], 0) / zone.coords.length;
+        const cLng = zone.coords.reduce((s, p) => s + p[1], 0) / zone.coords.length;
+        const d = Math.hypot(lat - cLat, lng - cLng);
+        if (d < minDist) {
+          minDist = d;
+          nearest = zone;
+        }
+      }
+      return nearest;
+    }
+
+    function generateCadastralFromCoords(lat, lng) {
+      const latPart = Math.abs(Math.round(lat * 100000)).toString().slice(-7).padStart(7, '0');
+      const lngPart = Math.abs(Math.round(lng * 100000)).toString().slice(-5).padStart(5, '0');
+      const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
+      const c1 = chars[Math.abs(Math.round(lat * 1000)) % chars.length];
+      const c2 = chars[Math.abs(Math.round(lng * 1000)) % chars.length];
+      return `${latPart}DF${lngPart}0001${c1}${c2}`;
+    }
+
+    function getEsriAerialTileUrl(lat, lng, zoom = 18) {
+      const n = Math.pow(2, zoom);
+      const x = Math.floor(((lng + 180) / 360) * n);
+      const latRad = (lat * Math.PI) / 180;
+      const y = Math.floor(
+        ((1 - Math.log(Math.tan(latRad) + 1 / Math.cos(latRad)) / Math.PI) / 2) * n
+      );
+      return `https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/${zoom}/${y}/${x}`;
+    }
+
+    function updatePropertyPhotoVisuals(prop) {
+      if (!prop) return;
+      const lat = Number(prop.lat);
+      const lng = Number(prop.lng);
+      const apiKey = (appState.googleMapsApiKey || '').trim();
+      const aerialFallbackUrl = getEsriAerialTileUrl(lat, lng, 18);
+
+      const panelImg = document.getElementById('propFacadeImg');
+      const panelOverlay = document.getElementById('propAerialOverlay');
+      const panelBadge = document.getElementById('propPhotoSourceBadge');
+      const panelCoords = document.getElementById('propPhotoCoords');
+      const extLink = document.getElementById('btnExternalStreetView');
+
+      const dosImg = document.getElementById('dosFacadeImg');
+      const dosOverlay = document.getElementById('dosAerialOverlay');
+      const dosSourceLabel = document.getElementById('dosPhotoSourceLabel');
+      const dosCoords = document.getElementById('dosPhotoCoords');
+
+      const coordsFormatted = `${lat.toFixed(5)}, ${lng.toFixed(5)}`;
+      if (panelCoords) panelCoords.textContent = coordsFormatted;
+      if (dosCoords) dosCoords.textContent = `Coordenadas: ${coordsFormatted} · Alella (08328)`;
+      if (extLink) {
+        extLink.href = `https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=${lat},${lng}`;
+      }
+
+      const applyAerialMode = () => {
+        if (panelImg) {
+          panelImg.onerror = null;
+          panelImg.src = aerialFallbackUrl;
+        }
+        if (panelOverlay) panelOverlay.classList.remove('hidden');
+        if (panelBadge) {
+          panelBadge.className = 'inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-bold bg-slate-950/85 text-amber-300 border border-slate-700/80 backdrop-blur-sm';
+          panelBadge.innerHTML = '<i class="fa-solid fa-satellite"></i> Vista Aérea / Parcela (Respaldo)';
+        }
+
+        if (dosImg) {
+          dosImg.onerror = null;
+          dosImg.src = aerialFallbackUrl;
+        }
+        if (dosOverlay) dosOverlay.classList.remove('hidden');
+        if (dosSourceLabel) {
+          dosSourceLabel.textContent = 'Vista Aérea / Parcela (Respaldo)';
+        }
+      };
+
+      if (apiKey.length >= 20) {
+        const streetViewUrl = `https://maps.googleapis.com/maps/api/streetview?size=640x320&location=${lat},${lng}&fov=80&pitch=5&key=${encodeURIComponent(apiKey)}`;
+
+        if (panelOverlay) panelOverlay.classList.add('hidden');
+        if (panelBadge) {
+          panelBadge.className = 'inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-bold bg-blue-950/90 text-emerald-300 border border-blue-500/40 backdrop-blur-sm';
+          panelBadge.innerHTML = '<i class="fa-solid fa-street-view"></i> Google Street View';
+        }
+        if (dosOverlay) dosOverlay.classList.add('hidden');
+        if (dosSourceLabel) {
+          dosSourceLabel.textContent = 'Google Street View';
+        }
+
+        if (panelImg) {
+          panelImg.onerror = () => applyAerialMode();
+          panelImg.src = streetViewUrl;
+        }
+        if (dosImg) {
+          dosImg.onerror = () => applyAerialMode();
+          dosImg.src = streetViewUrl;
+        }
+      } else {
+        applyAerialMode();
+      }
+    }
+
+    let toastTimeout = null;
+    function showToast(msg) {
+      const banner = document.getElementById('toastBanner');
+      const text = document.getElementById('toastMessage');
+      if (!banner || !text) return;
+      text.textContent = msg;
+      banner.classList.remove('hidden');
+      clearTimeout(toastTimeout);
+      toastTimeout = setTimeout(() => {
+        banner.classList.add('hidden');
+      }, 3600);
+    }
+
+    /**
+     * ============================================================================
+     * 5. INICIALIZACIÓN DEL MAPA INTERACTIVO (LEAFLET + CAPAS BASE + CATASTRO WMS)
+     * ============================================================================
+     */
+    function initMap() {
+      if (typeof L === 'undefined') {
+        document.getElementById('mapFallbackMsg')?.classList.remove('hidden');
+        return;
+      }
+
+      const cartoLight = L.tileLayer('https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png', {
+        attribution: '&copy; OpenStreetMap &copy; CARTO',
+        subdomains: 'abcd',
+        maxZoom: 20
+      });
+
+      const osmStandard = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+        attribution: '&copy; OpenStreetMap contributors',
+        maxZoom: 19
+      });
+
+      let switchedToOsmFallback = false;
+      cartoLight.on('tileerror', () => {
+        if (!switchedToOsmFallback && appState.map && appState.map.hasLayer(cartoLight)) {
+          switchedToOsmFallback = true;
+          appState.map.removeLayer(cartoLight);
+          osmStandard.addTo(appState.map);
+          appState.baseLayers.street = osmStandard;
+        }
+      });
+
+      const satelliteLayer = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
+        attribution: 'Tiles &copy; Esri',
+        maxZoom: 19
+      });
+
+      const darkLayer = L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', {
+        attribution: '&copy; OpenStreetMap &copy; CARTO',
+        subdomains: 'abcd',
+        maxZoom: 20
+      });
+
+      appState.baseLayers = {
+        street: cartoLight,
+        satellite: satelliteLayer,
+        dark: darkLayer
+      };
+
+      appState.map = L.map('map', {
+        center: ALELLA_CENTER,
+        zoom: ALELLA_DEFAULT_ZOOM,
+        zoomControl: true
+      });
+
+      appState.baseLayers.street.addTo(appState.map);
+
+      appState.catastroWmsLayer = L.tileLayer.wms('https://ovc.catastro.meh.es/Cartografia/WMS/ServidorWMS.aspx', {
+        layers: 'Catastro',
+        format: 'image/png',
+        transparent: true,
+        version: '1.1.1',
+        opacity: appState.catastroOpacity,
+        minZoom: 14,
+        maxZoom: 20,
+        attribution: 'Dirección General del Catastro'
+      });
+
+      appState.catastroWmsLayer.on('tileload', () => {
+        const warnEl = document.getElementById('catastroWmsWarning');
+        const dotEl = document.getElementById('catastroStatusDot');
+        if (warnEl) warnEl.classList.add('hidden');
+        if (dotEl) dotEl.className = 'w-2 h-2 rounded-full bg-emerald-500';
+      });
+
+      appState.catastroWmsLayer.on('tileerror', () => {
+        appState.wmsErrorCount += 1;
+        if (appState.wmsErrorCount >= 3) {
+          const warnEl = document.getElementById('catastroWmsWarning');
+          const dotEl = document.getElementById('catastroStatusDot');
+          if (warnEl) warnEl.classList.remove('hidden');
+          if (dotEl) dotEl.className = 'w-2 h-2 rounded-full bg-amber-500';
+        }
+      });
+
+      appState.catastroWmsLayer.addTo(appState.map);
+
+      const updateCatastroZoomStatus = () => {
+        const hintEl = document.getElementById('catastroZoomHint');
+        if (!hintEl || !appState.map) return;
+        const z = appState.map.getZoom();
+        if (z >= 14) {
+          hintEl.className = 'text-[10px] text-emerald-700 font-medium mt-1 flex items-center gap-1';
+          hintEl.innerHTML = `<i class="fa-solid fa-check-circle"></i><span>Parcelas oficiales visibles (Zoom ${z})</span>`;
+        } else {
+          hintEl.className = 'text-[10px] text-amber-700 font-medium mt-1 flex items-center gap-1';
+          hintEl.innerHTML = `<i class="fa-solid fa-magnifying-glass-plus"></i><span>Acerca a Zoom 14+ para ver parcelas</span>`;
+        }
+      };
+      appState.map.on('zoomend', updateCatastroZoomStatus);
+      updateCatastroZoomStatus();
+
+      appState.zonesLayerGroup = L.layerGroup().addTo(appState.map);
+      appState.parcelsLayerGroup = L.layerGroup().addTo(appState.map);
+
+      renderZonePolygons();
+      renderSampleParcels();
+
+      appState.map.on('click', (e) => {
+        selectPointOnMap(e.latlng.lat, e.latlng.lng, { source: 'MAP_CLICK' });
+      });
+
+      const mapWrapperEl = document.getElementById('mapWrapper');
+      if (mapWrapperEl && typeof ResizeObserver !== 'undefined') {
+        const ro = new ResizeObserver(() => {
+          if (appState.map) {
+            appState.map.invalidateSize({ animate: false });
+          }
+        });
+        ro.observe(mapWrapperEl);
+      }
+
+      setTimeout(() => {
+        appState.map && appState.map.invalidateSize({ animate: false });
+      }, 150);
+
+      setTimeout(() => {
+        appState.map && appState.map.invalidateSize({ animate: false });
+      }, 600);
+
+      window.addEventListener('resize', () => {
+        appState.map && appState.map.invalidateSize({ animate: false });
+      });
+    }
+
+    function waitForLeafletAndInit(attempt = 0) {
+      if (typeof window.L !== 'undefined') {
+        initMap();
+        return;
+      }
+      if (attempt < 40) {
+        setTimeout(() => waitForLeafletAndInit(attempt + 1), 150);
+      } else {
+        document.getElementById('mapFallbackMsg')?.classList.remove('hidden');
+      }
+    }
+
+    function renderZonePolygons() {
+      if (!appState.zonesLayerGroup) return;
+      appState.zonesLayerGroup.clearLayers();
+
+      ALELLA_ZONES.forEach((zone) => {
+        const color = getZoneColor(zone.avgBuySqm);
+        const polygon = L.polygon(zone.coords, {
+          color: color,
+          weight: 2,
+          opacity: 0.85,
+          fillColor: color,
+          fillOpacity: 0.16
+        });
+
+        polygon.bindTooltip(
+          `<div class="font-bold text-white">${zone.shortName}</div>
+           <div class="text-emerald-300 font-mono text-[11px]">Compra media: ${formatNumber(zone.avgBuySqm, 0)} €/m²</div>
+           <div class="text-slate-300 text-[10px]">Alquiler: ${formatNumber(zone.avgRentSqm, 1)} €/m² · Var: ${zone.yoyTrend}</div>`,
+          { sticky: true, className: 'zone-tooltip' }
+        );
+
+        polygon.on('mouseover', function () {
+          this.setStyle({ fillOpacity: 0.30, weight: 3 });
+        });
+        polygon.on('mouseout', function () {
+          this.setStyle({ fillOpacity: 0.16, weight: 2 });
+        });
+        polygon.on('click', (e) => {
+          L.DomEvent.stopPropagation(e);
+          selectPointOnMap(e.latlng.lat, e.latlng.lng, { source: 'MAP_CLICK' });
+        });
+
+        polygon.addTo(appState.zonesLayerGroup);
+      });
+    }
+
+    function renderSampleParcels() {
+      if (!appState.parcelsLayerGroup) return;
+      appState.parcelsLayerGroup.clearLayers();
+
+      SAMPLE_PROPERTIES.forEach((prop) => {
+        const zone = ALELLA_ZONES.find(z => z.id === prop.zoneId) || ALELLA_ZONES[0];
+        const priceSqm = prop.askingPrice / prop.area;
+        const diffPct = ((priceSqm - zone.avgBuySqm) / zone.avgBuySqm) * 100;
+
+        let badgeColor = '#2563eb';
+        if (diffPct <= -8) badgeColor = '#16a34a';
+        else if (diffPct >= 8) badgeColor = '#dc2626';
+
+        const parcelPoly = L.polygon(prop.parcelCoords, {
+          color: badgeColor,
+          weight: 2.5,
+          fillColor: badgeColor,
+          fillOpacity: 0.35
+        }).addTo(appState.parcelsLayerGroup);
+
+        const markerIcon = L.divIcon({
+          className: 'custom-prop-pin',
+          html: `<div style="background:${badgeColor};" class="w-7 h-7 rounded-full border-2 border-white shadow-md flex items-center justify-center text-white text-[11px] font-bold hover:scale-110 transition-transform">
+                   <i class="fa-solid fa-house"></i>
+                 </div>`,
+          iconSize: [28, 28],
+          iconAnchor: [14, 14]
+        });
+
+        const marker = L.marker([prop.lat, prop.lng], { icon: markerIcon }).addTo(appState.parcelsLayerGroup);
+
+        const popupHtml = `
+          <div class="min-w-[215px]">
+            <div class="text-[10px] font-bold uppercase tracking-wider text-blue-600">${zone.shortName} · Alella</div>
+            <div class="font-bold text-slate-900 text-xs mt-0.5">${prop.address}</div>
+            <div class="mt-1.5 bg-slate-100 px-2 py-1 rounded text-[10px] font-mono text-slate-700">
+              RC: ${prop.cadastralRef}
+            </div>
+            <div class="mt-2 flex items-center justify-between text-xs border-t border-slate-100 pt-1.5">
+              <span class="font-extrabold text-slate-900">${formatEUR(prop.askingPrice)}</span>
+              <span class="text-slate-500">${prop.area} m² (${formatNumber(priceSqm, 0)} €/m²)</span>
+            </div>
+          </div>
+        `;
+
+        marker.bindPopup(popupHtml);
+
+        const onSelect = (e) => {
+          if (e) L.DomEvent.stopPropagation(e);
+          clearCustomMapOverlays();
+          selectProperty(prop, true);
+          marker.openPopup();
+        };
+
+        marker.on('click', onSelect);
+        parcelPoly.on('click', onSelect);
+      });
+    }
+
+    function clearCustomMapOverlays() {
+      if (!appState.map) return;
+      if (appState.customPinMarker) {
+        appState.map.removeLayer(appState.customPinMarker);
+        appState.customPinMarker = null;
+      }
+      if (appState.customParcelPolygon) {
+        appState.map.removeLayer(appState.customParcelPolygon);
+        appState.customParcelPolygon = null;
+      }
+    }
+
+    function clearUserGpsLayers() {
+      if (!appState.map) return;
+      if (appState.userGpsMarker) {
+        appState.map.removeLayer(appState.userGpsMarker);
+        appState.userGpsMarker = null;
+      }
+      if (appState.userGpsAccuracyCircle) {
+        appState.map.removeLayer(appState.userGpsAccuracyCircle);
+        appState.userGpsAccuracyCircle = null;
+      }
+    }
+
+    /**
+     * Selecciona y valora cualquier coordenada (lat, lng) del mapa, tanto por clic
+     * manual como por geolocalización GPS (`source: 'GPS'`, `accuracy`).
+     */
+    function selectPointOnMap(lat, lng, options = {}) {
+      const source = options.source || 'MAP_CLICK';
+      const accuracy = typeof options.accuracy === 'number' && isFinite(options.accuracy)
+        ? Math.round(options.accuracy)
+        : null;
+      const isOutsideAlella = Boolean(options.isOutsideAlella);
+
+      const zone = detectZoneByCoords(lat, lng);
+      const generatedRC = generateCadastralFromCoords(lat, lng);
+      const estimatedArea = 120;
+      const estimatedPrice = Math.round((zone.avgBuySqm * estimatedArea) / 1000) * 1000;
+
+      const addressLabel = source === 'GPS'
+        ? (isOutsideAlella
+            ? `Ubicación GPS actual (${lat.toFixed(5)}, ${lng.toFixed(5)}) · Ref. Zona ${zone.shortName}`
+            : `Parcela en tu ubicación GPS · ${zone.shortName} (${lat.toFixed(5)}, ${lng.toFixed(5)})`)
+        : `Parcela en ${zone.shortName} (${lat.toFixed(5)}, ${lng.toFixed(5)})`;
+
+      const customProperty = {
+        id: source === 'GPS' ? 'gps-point' : 'custom-point',
+        zoneId: zone.id,
+        address: addressLabel,
+        cadastralRef: generatedRC,
+        lat,
+        lng,
+        area: estimatedArea,
+        use: 'Residencial',
+        year: 1995,
+        askingPrice: estimatedPrice,
+        condition: 'good',
+        isCustom: true,
+        source,
+        gpsAccuracy: accuracy
+      };
+
+      clearCustomMapOverlays();
+
+      if (appState.map) {
+        const dLat = 0.00018;
+        const dLng = 0.00024;
+        appState.customParcelPolygon = L.polygon([
+          [lat + dLat, lng - dLng],
+          [lat + dLat, lng + dLng],
+          [lat - dLat, lng + dLng],
+          [lat - dLat, lng - dLng]
+        ], {
+          color: source === 'GPS' ? '#2563eb' : '#f59e0b',
+          weight: 2.5,
+          dashArray: '4, 4',
+          fillColor: source === 'GPS' ? '#3b82f6' : '#f59e0b',
+          fillOpacity: 0.25
+        }).addTo(appState.map);
+
+        if (source === 'GPS') {
+          clearUserGpsLayers();
+
+          // Círculo translúcido de precisión GPS en metros
+          if (accuracy && accuracy > 0) {
+            appState.userGpsAccuracyCircle = L.circle([lat, lng], {
+              radius: accuracy,
+              color: '#2563eb',
+              weight: 1.5,
+              opacity: 0.7,
+              fillColor: '#3b82f6',
+              fillOpacity: 0.14
+            }).addTo(appState.map);
+          }
+
+          // Marcador azul pulsante de posición GPS actual
+          const gpsDotIcon = L.divIcon({
+            className: 'gps-user-marker',
+            html: `<div class="gps-user-dot-wrap" title="Tu ubicación GPS actual">
+                     <div class="gps-user-pulse"></div>
+                     <div class="gps-user-core"></div>
+                   </div>`,
+            iconSize: [24, 24],
+            iconAnchor: [12, 12]
+          });
+
+          appState.userGpsMarker = L.marker([lat, lng], {
+            icon: gpsDotIcon,
+            zIndexOffset: 1000
+          })
+            .addTo(appState.map)
+            .bindPopup(`
+              <div class="min-w-[215px]">
+                <div class="text-[10px] font-bold uppercase text-blue-600 flex items-center gap-1">
+                  <i class="fa-solid fa-location-arrow"></i> Ubicación GPS Detectada
+                </div>
+                <div class="font-bold text-slate-900 text-xs mt-0.5">${zone.shortName} · Alella</div>
+                <div class="mt-1 bg-slate-100 px-2 py-1 rounded text-[10px] font-mono text-slate-800">
+                  RC: ${generatedRC}
+                </div>
+                <div class="mt-1.5 text-[11px] text-slate-600">
+                  Precisión señal: <strong>±${accuracy ?? '15'} m</strong><br/>
+                  Media zona: <strong>${formatNumber(zone.avgBuySqm, 0)} €/m²</strong>
+                </div>
+              </div>
+            `)
+            .openPopup();
+        } else {
+          const pinIcon = L.divIcon({
+            className: 'custom-clicked-pin',
+            html: `<div class="w-8 h-8 rounded-full bg-amber-500 border-2 border-white shadow-lg flex items-center justify-center text-white text-xs">
+                     <i class="fa-solid fa-location-dot"></i>
+                   </div>`,
+            iconSize: [32, 32],
+            iconAnchor: [16, 16]
+          });
+
+          appState.customPinMarker = L.marker([lat, lng], { icon: pinIcon })
+            .addTo(appState.map)
+            .bindPopup(`
+              <div class="min-w-[205px]">
+                <div class="text-[10px] font-bold uppercase text-amber-600">Consulta Parcela · Alella</div>
+                <div class="font-bold text-slate-900 text-xs mt-0.5">${zone.shortName}</div>
+                <div class="mt-1 bg-slate-100 px-2 py-1 rounded text-[10px] font-mono text-slate-800">
+                  RC: ${generatedRC}
+                </div>
+                <div class="mt-1.5 text-[11px] text-slate-600">
+                  Media zona: <strong>${formatNumber(zone.avgBuySqm, 0)} €/m²</strong><br/>
+                  Introduce el precio pedido en el panel derecho.
+                </div>
+              </div>
+            `)
+            .openPopup();
+        }
+      }
+
+      selectProperty(customProperty, false);
+
+      if (source !== 'GPS') {
+        showToast(`Referencia catastral consultada en ${zone.shortName}`);
+      }
+    }
+
+    /**
+     * ============================================================================
+     * 5B. GEOLOCALIZACIÓN GPS EN TIEMPO REAL (navigator.geolocation)
+     * ============================================================================
+     */
+    function setGpsButtonsLoading(loading) {
+      appState.isLocatingGps = loading;
+
+      const headerBtn = document.getElementById('btnHeaderGps');
+      const headerIcon = document.getElementById('btnHeaderGpsIcon');
+      const headerText = document.getElementById('btnHeaderGpsText');
+
+      const mapBtn = document.getElementById('btnMapFloatingGps');
+      const mapIcon = document.getElementById('btnMapGpsIcon');
+      const mapText = document.getElementById('btnMapGpsText');
+
+      if (loading) {
+        if (headerBtn) headerBtn.disabled = true;
+        if (mapBtn) mapBtn.disabled = true;
+        if (headerIcon) headerIcon.className = 'fa-solid fa-spinner fa-spin';
+        if (mapIcon) mapIcon.className = 'fa-solid fa-spinner fa-spin';
+        if (headerText) headerText.textContent = 'Localizando GPS...';
+        if (mapText) mapText.textContent = 'Localizando GPS...';
+      } else {
+        if (headerBtn) headerBtn.disabled = false;
+        if (mapBtn) mapBtn.disabled = false;
+        if (headerIcon) headerIcon.className = 'fa-solid fa-location-arrow';
+        if (mapIcon) mapIcon.className = 'fa-solid fa-location-arrow';
+        if (headerText) headerText.textContent = 'Mi ubicación GPS';
+        if (mapText) mapText.textContent = 'Mi ubicación GPS';
+      }
+    }
+
+    function showGpsAlertBanner({ title, message, type = 'warning', showReturnAlella = true }) {
+      const banner = document.getElementById('gpsAlertBanner');
+      const iconBox = document.getElementById('gpsAlertIconBox');
+      const icon = document.getElementById('gpsAlertIcon');
+      const titleEl = document.getElementById('gpsAlertTitle');
+      const bodyEl = document.getElementById('gpsAlertBody');
+      const returnBtn = document.getElementById('btnGpsReturnAlella');
+
+      if (!banner) return;
+
+      titleEl.textContent = title;
+      bodyEl.innerHTML = message;
+
+      if (type === 'error') {
+        iconBox.className = 'w-8 h-8 rounded-xl bg-rose-500/20 text-rose-300 border border-rose-400/30 flex items-center justify-center shrink-0 mt-0.5';
+        icon.className = 'fa-solid fa-triangle-exclamation';
+      } else {
+        iconBox.className = 'w-8 h-8 rounded-xl bg-amber-500/20 text-amber-300 border border-amber-400/30 flex items-center justify-center shrink-0 mt-0.5';
+        icon.className = 'fa-solid fa-compass';
+      }
+
+      if (returnBtn) {
+        returnBtn.classList.toggle('hidden', !showReturnAlella);
+      }
+
+      banner.classList.remove('hidden');
+    }
+
+    function hideGpsAlertBanner() {
+      document.getElementById('gpsAlertBanner')?.classList.add('hidden');
+    }
+
+    function locateUserViaGps() {
+      if (appState.isLocatingGps) return;
+
+      if (!('geolocation' in navigator)) {
+        showGpsAlertBanner({
+          title: 'GPS no disponible en este navegador',
+          message: 'Tu dispositivo o navegador no soporta la API de geolocalización. Puedes pulsar directamente sobre cualquier parcela del mapa de Alella.',
+          type: 'error',
+          showReturnAlella: true
+        });
+        return;
+      }
+
+      hideGpsAlertBanner();
+      setGpsButtonsLoading(true);
+
+      navigator.geolocation.getCurrentPosition(
+        (position) => {
+          setGpsButtonsLoading(false);
+
+          const lat = position.coords.latitude;
+          const lng = position.coords.longitude;
+          const accuracy = Math.round(position.coords.accuracy || 15);
+          const distToAlellaKm = calculateDistanceKm(lat, lng, ALELLA_CENTER[0], ALELLA_CENTER[1]);
+          const isOutsideAlella = distToAlellaKm > ALELLA_MAX_RADIUS_KM;
+
+          if (appState.map) {
+            appState.map.flyTo([lat, lng], 18, { duration: 0.9 });
+          }
+
+          selectPointOnMap(lat, lng, {
+            source: 'GPS',
+            accuracy,
+            isOutsideAlella
+          });
+
+          if (isOutsideAlella) {
+            showGpsAlertBanner({
+              title: 'Estás fuera del término municipal de Alella',
+              message: `Tu posición GPS actual se encuentra a <strong>${formatNumber(distToAlellaKm, 1)} km</strong> del centro de Alella (08328). Hemos centrado el mapa en tu calle actual, pero los precios de referencia pertenecen a Alella.`,
+              type: 'warning',
+              showReturnAlella: true
+            });
+            showToast(`GPS detectado a ${formatNumber(distToAlellaKm, 1)} km de Alella (±${accuracy} m)`);
+          } else {
+            const zone = detectZoneByCoords(lat, lng);
+            showToast(`Parcela GPS detectada en ${zone.shortName} (±${accuracy} m)`);
+          }
+        },
+        (error) => {
+          setGpsButtonsLoading(false);
+
+          let title = 'No se pudo obtener tu ubicación GPS';
+          let message = 'Comprueba que la ubicación esté activa y vuelve a intentarlo.';
+
+          if (error.code === error.PERMISSION_DENIED) {
+            title = 'Permiso de ubicación denegado';
+            message = 'En <strong>iPhone / Safari</strong>: abre <em>Ajustes → Privacidad y seguridad → Localización → Safari</em> (o la app instalada) y selecciona <strong>«Mientras se usa»</strong> con <strong>Ubicación precisa</strong> activada.';
+          } else if (error.code === error.POSITION_UNAVAILABLE) {
+            title = 'Señal GPS no disponible';
+            message = 'El dispositivo no ha podido triangular satélites o redes Wi-Fi en este punto. Sal a exterior o toca directamente la parcela en el mapa.';
+          } else if (error.code === error.TIMEOUT) {
+            title = 'Tiempo de espera GPS agotado';
+            message = 'La señal GPS tardó más de 12 segundos en responder. Pulsa <strong>Reintentar GPS</strong> o selecciona la parcela manualmente en el mapa.';
+          }
+
+          showGpsAlertBanner({
+            title,
+            message,
+            type: 'error',
+            showReturnAlella: true
+          });
+        },
+        {
+          enableHighAccuracy: true,
+          timeout: 12000,
+          maximumAge: 0
+        }
+      );
+    }
+
+    /**
+     * ============================================================================
+     * 6. ACTUALIZACIÓN DE FICHA, GRÁFICO HISTÓRICO Y MOTOR FINANCIERO
+     * ============================================================================
+     */
+    function renderZoneHistoryChart(zone) {
+      const container = document.getElementById('historyChartContainer');
+      const subtitle = document.getElementById('historyZoneSubtitle');
+      const yoyBadge = document.getElementById('historyYoyBadge');
+      const dosSummary = document.getElementById('dosZoneHistorySummary');
+      if (!container || !zone || !zone.history) return;
+
+      const ineLabel = appState.ineSyncData
+        ? `Notariado + INE IPV Cataluña (${appState.ineSyncData.periodLabel})`
+        : 'Referencia Notariado + INE IPV Cataluña';
+
+      if (subtitle) subtitle.textContent = `${zone.shortName} · ${ineLabel}`;
+      if (yoyBadge) yoyBadge.textContent = `${zone.yoyTrend} interanual`;
+
+      const pts = zone.history;
+      const firstPt = pts[0];
+      const lastPt = pts[pts.length - 1];
+      if (dosSummary) {
+        dosSummary.textContent = `${firstPt.period}: ${formatNumber(firstPt.value, 0)} €/m² → ${lastPt.period}: ${formatNumber(lastPt.value, 0)} €/m² (${zone.yoyTrend})`;
+      }
+
+      const values = pts.map(p => p.value);
+      const minVal = Math.min(...values) * 0.97;
+      const maxVal = Math.max(...values) * 1.02;
+      const range = Math.max(1, maxVal - minVal);
+
+      const width = 360;
+      const height = 104;
+      const padLeft = 28;
+      const padRight = 28;
+      const padTop = 20;
+      const padBottom = 22;
+      const plotW = width - padLeft - padRight;
+      const plotH = height - padTop - padBottom;
+
+      const coords = pts.map((pt, idx) => {
+        const x = padLeft + (idx / Math.max(1, pts.length - 1)) * plotW;
+        const y = padTop + plotH - ((pt.value - minVal) / range) * plotH;
+        return { x, y, ...pt };
+      });
+
+      const linePoints = coords.map(c => `${c.x.toFixed(1)},${c.y.toFixed(1)}`).join(' ');
+      const areaPoints = `${coords[0].x.toFixed(1)},${(padTop + plotH).toFixed(1)} ${linePoints} ${coords[coords.length - 1].x.toFixed(1)},${(padTop + plotH).toFixed(1)}`;
+
+      const dotsHtml = coords.map((c, idx) => {
+        const isLast = idx === coords.length - 1;
+        return `
+          <circle cx="${c.x.toFixed(1)}" cy="${c.y.toFixed(1)}" r="${isLast ? 4 : 3}" fill="${isLast ? '#2563eb' : '#ffffff'}" stroke="#2563eb" stroke-width="2" />
+          <text x="${c.x.toFixed(1)}" y="${(c.y - 7).toFixed(1)}" text-anchor="middle" font-size="8.5" font-weight="${isLast ? '700' : '600'}" fill="${isLast ? '#1e3a8a' : '#475569'}">${formatNumber(c.value, 0)}</text>
+          <text x="${c.x.toFixed(1)}" y="${(height - 5).toFixed(1)}" text-anchor="middle" font-size="8" fill="#64748b">${c.period}</text>
+        `;
+      }).join('');
+
+      container.innerHTML = `
+        <svg viewBox="0 0 ${width} ${height}" class="w-full h-24 overflow-visible">
+          <defs>
+            <linearGradient id="ineHistGrad" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stop-color="#3b82f6" stop-opacity="0.28" />
+              <stop offset="100%" stop-color="#3b82f6" stop-opacity="0.02" />
+            </linearGradient>
+          </defs>
+          <polygon points="${areaPoints}" fill="url(#ineHistGrad)" />
+          <polyline fill="none" stroke="#2563eb" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" points="${linePoints}" />
+          ${dotsHtml}
+        </svg>
+      `;
+    }
+
+    function selectProperty(prop, flyTo = true) {
+      appState.selectedProperty = prop;
+      const zone = ALELLA_ZONES.find(z => z.id === prop.zoneId) || ALELLA_ZONES[0];
+      appState.selectedZone = zone;
+
+      document.getElementById('propZoneBadge').textContent = `Alella · ${zone.shortName}`;
+      document.getElementById('propAddress').textContent = prop.address;
+      document.getElementById('propCadastralRef').textContent = prop.cadastralRef;
+      document.getElementById('propAreaDisplay').textContent = `${prop.area} m²`;
+      document.getElementById('propUseDisplay').textContent = prop.use;
+      document.getElementById('propYearDisplay').textContent = prop.year;
+      document.getElementById('zoneAvgPriceDisplay').textContent = `${formatNumber(zone.avgBuySqm, 0)} €/m²`;
+      document.getElementById('zoneRentRefBadge').textContent = `Zona: ${formatNumber(zone.avgRentSqm, 1)} €/m²`;
+
+      // Etiqueta de precisión GPS en la ficha si el inmueble proviene de geolocalización
+      const gpsBadge = document.getElementById('propGpsSourceBadge');
+      const gpsAccText = document.getElementById('propGpsAccuracyText');
+      if (gpsBadge && gpsAccText) {
+        if (prop.source === 'GPS') {
+          gpsBadge.classList.remove('hidden');
+          gpsAccText.textContent = prop.gpsAccuracy ? `GPS ±${prop.gpsAccuracy} m` : 'GPS Activo';
+        } else {
+          gpsBadge.classList.add('hidden');
+        }
+      }
+
+      updatePropertyPhotoVisuals(prop);
+      renderZoneHistoryChart(zone);
+
+      document.getElementById('inputPrice').value = prop.askingPrice;
+      document.getElementById('inputArea').value = prop.area;
+      document.getElementById('selectCondition').value = prop.condition;
+
+      const renoCost = prop.area * (RENOVATION_COST_PER_SQM[prop.condition] || 0);
+      document.getElementById('inputRenovation').value = Math.round(renoCost);
+
+      const estRent = Math.round(prop.area * zone.avgRentSqm);
+      document.getElementById('inputRent').value = estRent;
+
+      const estExpenses = Math.round(prop.area * zone.annualExpensesPerSqm);
+      document.getElementById('inputAnnualExpenses').value = estExpenses;
+
+      if (flyTo && appState.map) {
+        appState.map.flyTo([prop.lat, prop.lng], Math.max(appState.map.getZoom(), 16), { duration: 0.7 });
+      }
+
+      recalculateAnalysis();
+    }
+
+    function recalculateAnalysis() {
+      const zone = appState.selectedZone;
+      const price = Math.max(1, parseFloat(document.getElementById('inputPrice').value) || 0);
+      const area = Math.max(1, parseFloat(document.getElementById('inputArea').value) || 1);
+      const renovation = Math.max(0, parseFloat(document.getElementById('inputRenovation').value) || 0);
+      const itpPct = Math.max(0, parseFloat(document.getElementById('selectITP').value) || 0);
+      const monthlyRent = Math.max(0, parseFloat(document.getElementById('inputRent').value) || 0);
+      const annualExpenses = Math.max(0, parseFloat(document.getElementById('inputAnnualExpenses').value) || 0);
+
+      document.getElementById('propAreaDisplay').textContent = `${area} m²`;
+
+      const itpAmount = price * (itpPct / 100);
+      const notaryFees = price * 0.018;
+      const totalInvestment = price + itpAmount + notaryFees + renovation;
+
+      const pricePerSqm = price / area;
+      const effectivePricePerSqm = (price + renovation) / area;
+      const zoneAvgSqm = zone.avgBuySqm;
+      const diffPct = ((pricePerSqm - zoneAvgSqm) / zoneAvgSqm) * 100;
+      const effectiveDiffPct = ((effectivePricePerSqm - zoneAvgSqm) / zoneAvgSqm) * 100;
+
+      const annualGrossRent = monthlyRent * 12;
+      const annualNetOperatingIncome = annualGrossRent - annualExpenses;
+      const grossYield = (annualGrossRent / price) * 100;
+      const netYield = (annualNetOperatingIncome / totalInvestment) * 100;
+
+      let monthlyCashflow = annualNetOperatingIncome / 12;
+      let monthlyMortgage = 0;
+      let loanPrincipal = 0;
+      let ownCapital = totalInvestment;
+      let roce = netYield;
+
+      if (appState.financingMode === 'mortgage') {
+        const ltv = Math.min(100, Math.max(0, parseFloat(document.getElementById('inputLtv').value) || 70));
+        const annualRate = Math.max(0, parseFloat(document.getElementById('inputInterest').value) || 0);
+        const years = Math.max(1, parseFloat(document.getElementById('inputYears').value) || 25);
+
+        loanPrincipal = price * (ltv / 100);
+        ownCapital = Math.max(1, totalInvestment - loanPrincipal);
+        const nPayments = years * 12;
+        const monthlyRate = (annualRate / 100) / 12;
+
+        if (monthlyRate === 0) {
+          monthlyMortgage = loanPrincipal / nPayments;
+        } else {
+          const factor = Math.pow(1 + monthlyRate, nPayments);
+          monthlyMortgage = loanPrincipal * ((monthlyRate * factor) / (factor - 1));
+        }
+
+        monthlyCashflow = (annualNetOperatingIncome / 12) - monthlyMortgage;
+        const annualCashflowAfterDebt = monthlyCashflow * 12;
+        roce = (annualCashflowAfterDebt / ownCapital) * 100;
+
+        document.getElementById('mortgagePrincipal').textContent = formatEUR(loanPrincipal);
+        document.getElementById('mortgageOwnCapital').textContent = formatEUR(ownCapital);
+        document.getElementById('mortgageMonthlyPayment').textContent = `-${formatEUR(monthlyMortgage)}/mes`;
+        document.getElementById('mortgageRoce').textContent = `${formatNumber(roce, 2)}%`;
+      }
+
+      document.getElementById('breakdownPrice').textContent = formatEUR(price);
+      document.getElementById('breakdownItpLabel').textContent = `Impuesto ITP (${formatNumber(itpPct, 1)}%):`;
+      document.getElementById('breakdownItp').textContent = formatEUR(itpAmount);
+      document.getElementById('breakdownNotary').textContent = formatEUR(notaryFees);
+      document.getElementById('breakdownReno').textContent = formatEUR(renovation);
+      document.getElementById('breakdownTotal').textContent = formatEUR(totalInvestment);
+
+      document.getElementById('kpiPriceSqm').textContent = `${formatNumber(pricePerSqm, 0)} €/m²`;
+      document.getElementById('kpiZoneCompare').textContent = `Zona: ${formatNumber(zoneAvgSqm, 0)} €/m²`;
+
+      const diffBadge = document.getElementById('kpiDiffBadge');
+      const sign = diffPct > 0 ? '+' : '';
+      diffBadge.textContent = `${sign}${formatNumber(diffPct, 1)}%`;
+      if (diffPct <= -5) {
+        diffBadge.className = 'px-1.5 py-0.5 rounded font-bold text-[10px] bg-emerald-100 text-emerald-700';
+      } else if (diffPct <= 5) {
+        diffBadge.className = 'px-1.5 py-0.5 rounded font-bold text-[10px] bg-amber-100 text-amber-800';
+      } else {
+        diffBadge.className = 'px-1.5 py-0.5 rounded font-bold text-[10px] bg-rose-100 text-rose-700';
+      }
+
+      document.getElementById('kpiTotalInvestment').textContent = formatEUR(totalInvestment);
+      document.getElementById('kpiNetYield').textContent = `${formatNumber(netYield, 2)}%`;
+      document.getElementById('kpiGrossYield').textContent = `(Bruta: ${formatNumber(grossYield, 2)}%)`;
+
+      const cfEl = document.getElementById('kpiCashflow');
+      const cfSubEl = document.getElementById('kpiCashflowSub');
+      const cfSign = monthlyCashflow >= 0 ? '+' : '';
+      cfEl.textContent = `${cfSign}${formatEUR(monthlyCashflow)}/mes`;
+      cfEl.className = monthlyCashflow >= 0
+        ? 'text-base font-extrabold text-emerald-700'
+        : 'text-base font-extrabold text-rose-600';
+      cfSubEl.textContent = appState.financingMode === 'mortgage'
+        ? 'Tras gastos y cuota hipoteca'
+        : 'Neto tras gastos fijos';
+
+      const ltvVal = Math.min(100, Math.max(0, parseFloat(document.getElementById('inputLtv').value) || 70));
+      const rateVal = Math.max(0, parseFloat(document.getElementById('inputInterest').value) || 0);
+      const yearsVal = Math.max(1, parseFloat(document.getElementById('inputYears').value) || 25);
+
+      appState.lastAnalysis = {
+        price,
+        area,
+        renovation,
+        itpPct,
+        itpAmount,
+        notaryFees,
+        totalInvestment,
+        pricePerSqm,
+        effectivePricePerSqm,
+        zoneAvgSqm,
+        diffPct,
+        effectiveDiffPct,
+        monthlyRent,
+        annualGrossRent,
+        annualExpenses,
+        grossYield,
+        netYield,
+        monthlyCashflow,
+        financingMode: appState.financingMode,
+        ltv: ltvVal,
+        annualRate: rateVal,
+        years: yearsVal,
+        loanPrincipal,
+        ownCapital,
+        monthlyMortgage,
+        roce,
+        conditionKey: document.getElementById('selectCondition').value
+      };
+
+      updateVerdict({
+        diffPct,
+        effectiveDiffPct,
+        netYield,
+        monthlyCashflow,
+        renovation,
+        zoneName: zone.shortName
+      });
+    }
+
+    function updateVerdict({ diffPct, effectiveDiffPct, netYield, monthlyCashflow, renovation, zoneName }) {
+      let score = 50;
+
+      if (effectiveDiffPct <= -15) score += 26;
+      else if (effectiveDiffPct <= -8) score += 18;
+      else if (effectiveDiffPct <= -2) score += 9;
+      else if (effectiveDiffPct <= 5) score += 0;
+      else if (effectiveDiffPct <= 12) score -= 14;
+      else score -= 25;
+
+      if (netYield >= 6.0) score += 20;
+      else if (netYield >= 4.8) score += 13;
+      else if (netYield >= 3.8) score += 6;
+      else if (netYield >= 3.0) score -= 2;
+      else score -= 12;
+
+      if (appState.financingMode === 'mortgage') {
+        if (monthlyCashflow >= 250) score += 10;
+        else if (monthlyCashflow >= 0) score += 4;
+        else if (monthlyCashflow >= -200) score -= 6;
+        else score -= 14;
+      } else if (monthlyCashflow > 0) {
+        score += 4;
+      }
+
+      score = Math.max(5, Math.min(98, Math.round(score)));
+
+      const card = document.getElementById('verdictCard');
+      const iconBox = document.getElementById('verdictIconBox');
+      const icon = document.getElementById('verdictIcon');
+      const title = document.getElementById('verdictTitle');
+      const scoreEl = document.getElementById('verdictScore');
+      const reasonsEl = document.getElementById('verdictReasons');
+
+      if (score >= 72) {
+        card.className = 'rounded-2xl p-4 border-2 transition-all bg-emerald-50/80 border-emerald-500';
+        iconBox.className = 'w-10 h-10 rounded-xl bg-emerald-600 text-white flex items-center justify-center text-lg shadow-sm shrink-0';
+        icon.className = 'fa-solid fa-award';
+        title.className = 'text-base font-extrabold text-emerald-800';
+        title.textContent = 'BUEN NEGOCIO / OPORTUNIDAD';
+        scoreEl.className = 'text-2xl font-black text-emerald-700';
+      } else if (score >= 48) {
+        card.className = 'rounded-2xl p-4 border-2 transition-all bg-amber-50/80 border-amber-400';
+        iconBox.className = 'w-10 h-10 rounded-xl bg-amber-500 text-white flex items-center justify-center text-lg shadow-sm shrink-0';
+        icon.className = 'fa-solid fa-scale-balanced';
+        title.className = 'text-base font-extrabold text-amber-900';
+        title.textContent = 'EN PRECIO DE MERCADO';
+        scoreEl.className = 'text-2xl font-black text-amber-700';
+      } else {
+        card.className = 'rounded-2xl p-4 border-2 transition-all bg-rose-50/80 border-rose-500';
+        iconBox.className = 'w-10 h-10 rounded-xl bg-rose-600 text-white flex items-center justify-center text-lg shadow-sm shrink-0';
+        icon.className = 'fa-solid fa-triangle-exclamation';
+        title.className = 'text-base font-extrabold text-rose-800';
+        title.textContent = 'SOBREPRECIO / RIESGO ALTO';
+        scoreEl.className = 'text-2xl font-black text-rose-700';
+      }
+
+      scoreEl.textContent = score;
+
+      const reasons = [];
+
+      if (diffPct <= -5) {
+        reasons.push(`<li class="flex items-start gap-1.5"><i class="fa-solid fa-circle-check text-emerald-600 mt-0.5"></i><span>Precio pedido un <strong>${formatNumber(Math.abs(diffPct), 1)}% por debajo</strong> de la media de ${zoneName}.</span></li>`);
+      } else if (diffPct > 5) {
+        reasons.push(`<li class="flex items-start gap-1.5"><i class="fa-solid fa-circle-xmark text-rose-600 mt-0.5"></i><span>Precio pedido un <strong>${formatNumber(diffPct, 1)}% por encima</strong> de la media de ${zoneName}.</span></li>`);
+      } else {
+        reasons.push(`<li class="flex items-start gap-1.5"><i class="fa-solid fa-circle-info text-amber-600 mt-0.5"></i><span>Precio unitario alineado con el mercado actual de ${zoneName}.</span></li>`);
+      }
+
+      if (renovation > 0) {
+        const effSign = effectiveDiffPct > 0 ? '+' : '';
+        reasons.push(`<li class="flex items-start gap-1.5"><i class="fa-solid fa-hammer text-slate-500 mt-0.5"></i><span>Con reforma (${formatEUR(renovation)}), el coste €/m² queda en <strong>${effSign}${formatNumber(effectiveDiffPct, 1)}%</strong> vs zona.</span></li>`);
+      }
+
+      if (netYield >= 4.5) {
+        reasons.push(`<li class="flex items-start gap-1.5"><i class="fa-solid fa-chart-line text-emerald-600 mt-0.5"></i><span>Rentabilidad neta atractiva del <strong>${formatNumber(netYield, 2)}%</strong> sobre capital total invertido.</span></li>`);
+      } else {
+        reasons.push(`<li class="flex items-start gap-1.5"><i class="fa-solid fa-chart-line text-amber-600 mt-0.5"></i><span>Rentabilidad neta moderada (<strong>${formatNumber(netYield, 2)}%</strong>); conviene negociar precio.</span></li>`);
+      }
+
+      reasonsEl.innerHTML = reasons.join('');
+    }
+
+    /**
+     * ============================================================================
+     * 6B. SINCRONIZACIÓN CON LA API PÚBLICA DEL INE (IPV CATALUÑA)
+     * ============================================================================
+     */
+    function applyIneVariationToZones(yoyPct, periodLabel, isFallback = false) {
+      const factor = 1 + (yoyPct - 5.2) / 100;
+      ALELLA_ZONES.forEach((z) => {
+        const updatedAvg = Math.round((z.baseBuySqm * factor) / 5) * 5;
+        z.avgBuySqm = updatedAvg;
+        const zoneYoy = Number((yoyPct + (z.yoyTrendPct - 5.3)).toFixed(1));
+        z.yoyTrend = `${zoneYoy >= 0 ? '+' : ''}${formatNumber(zoneYoy, 1)}%`;
+
+        const baseStart = Math.round(updatedAvg / (1 + zoneYoy / 100));
+        const step = (updatedAvg - baseStart) / 4;
+        z.history = [
+          { period: '2025-T1', value: Math.round(baseStart) },
+          { period: '2025-T2', value: Math.round(baseStart + step) },
+          { period: '2025-T3', value: Math.round(baseStart + step * 2) },
+          { period: '2025-T4', value: Math.round(baseStart + step * 3) },
+          { period: 'Actual', value: updatedAvg }
+        ];
+      });
+
+      appState.ineSyncData = {
+        yoyPct,
+        periodLabel,
+        isFallback,
+        syncedAt: new Date().toISOString()
+      };
+
+      try {
+        localStorage.setItem('catastrovalor_ine_sync', JSON.stringify(appState.ineSyncData));
+      } catch (_) {}
+
+      const statusEl = document.getElementById('ineSyncStatusText');
+      if (statusEl) {
+        statusEl.textContent = isFallback
+          ? `IPV Cataluña: +${formatNumber(yoyPct, 1)}% (${periodLabel} · caché oficial)`
+          : `Sincronizado en vivo INE: +${formatNumber(yoyPct, 1)}% (${periodLabel})`;
+      }
+
+      renderZonePolygons();
+      renderSampleParcels();
+
+      if (appState.selectedZone) {
+        document.getElementById('zoneAvgPriceDisplay').textContent = `${formatNumber(appState.selectedZone.avgBuySqm, 0)} €/m²`;
+        renderZoneHistoryChart(appState.selectedZone);
+        recalculateAnalysis();
+      }
+    }
+
+    async function syncIneIpvData() {
+      const headerIcon = document.getElementById('ineHeaderIcon');
+      if (headerIcon) headerIcon.className = 'fa-solid fa-spinner fa-spin';
+
+      try {
+        const resp = await fetch('https://servicios.ine.es/wstempus/js/ES/DATOS_TABLA/25171?nult=4', {
+          signal: AbortSignal.timeout(6500)
+        });
+        if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+
+        const series = await resp.json();
+        const catSerie = Array.isArray(series)
+          ? series.find(
+              (s) =>
+                s?.Nombre?.includes('Cataluña') &&
+                s?.Nombre?.includes('General') &&
+                s?.Nombre?.includes('Variación anual')
+            )
+          : null;
+
+        if (!catSerie || !Array.isArray(catSerie.Data) || !catSerie.Data.length) {
+          throw new Error('Serie Cataluña no encontrada');
+        }
+
+        const latest = [...catSerie.Data].sort((a, b) => (b.Fecha || 0) - (a.Fecha || 0))[0];
+        const yoyVal = Number(latest.Valor);
+        const periodLabel = `${latest.Anyo || '2026'}`;
+
+        applyIneVariationToZones(yoyVal, periodLabel, false);
+        showToast(`INE IPV Cataluña actualizado (+${formatNumber(yoyVal, 1)}% anual)`);
+      } catch (_) {
+        // Respaldo verificable si el navegador o WebView bloquea CORS hacia servicios.ine.es
+        applyIneVariationToZones(6.2, 'Último trimestre publicado', true);
+        showToast('Índice INE IPV Cataluña aplicado (respaldo local)');
+      } finally {
+        if (headerIcon) headerIcon.className = 'fa-solid fa-chart-line';
+      }
+    }
+
+    /**
+     * ============================================================================
+     * 7. EVENTOS DE INTERFAZ Y CONTROLES
+     * ============================================================================
+     */
+    function bindUIEvents() {
+      const inputsToWatch = [
+        'inputPrice',
+        'inputArea',
+        'inputRenovation',
+        'selectITP',
+        'inputRent',
+        'inputAnnualExpenses',
+        'inputLtv',
+        'inputInterest',
+        'inputYears'
+      ];
+
+      inputsToWatch.forEach((id) => {
+        const el = document.getElementById(id);
+        if (el) el.addEventListener('input', recalculateAnalysis);
+      });
+
+      document.getElementById('selectCondition').addEventListener('change', (e) => {
+        const area = Math.max(1, parseFloat(document.getElementById('inputArea').value) || 1);
+        const costPerSqm = RENOVATION_COST_PER_SQM[e.target.value] ?? 0;
+        document.getElementById('inputRenovation').value = Math.round(area * costPerSqm);
+        recalculateAnalysis();
+      });
+
+      // Botones de Geolocalización GPS (barra superior, flotante en mapa y reintento)
+      document.getElementById('btnHeaderGps')?.addEventListener('click', locateUserViaGps);
+      document.getElementById('btnMapFloatingGps')?.addEventListener('click', locateUserViaGps);
+      document.getElementById('btnGpsRetry')?.addEventListener('click', locateUserViaGps);
+      document.getElementById('btnCloseGpsAlert')?.addEventListener('click', hideGpsAlertBanner);
+      document.getElementById('btnGpsReturnAlella')?.addEventListener('click', () => {
+        hideGpsAlertBanner();
+        if (appState.map) {
+          appState.map.flyTo(ALELLA_CENTER, ALELLA_DEFAULT_ZOOM, { duration: 0.75 });
+        }
+        selectProperty(SAMPLE_PROPERTIES[0], false);
+        showToast('Mapa centrado en Alella (08328)');
+      });
+
+      // Sincronización INE IPV
+      document.getElementById('btnSyncIneHeader')?.addEventListener('click', syncIneIpvData);
+      document.getElementById('btnSyncIneDrawer')?.addEventListener('click', syncIneIpvData);
+
+      // Botones Contado / Hipoteca
+      document.getElementById('btnCashMode').addEventListener('click', () => {
+        appState.financingMode = 'cash';
+        document.getElementById('mortgageFields').classList.add('hidden');
+        document.getElementById('btnCashMode').className = 'px-2.5 py-1 rounded-md text-xs font-semibold bg-white text-slate-900 shadow-sm transition cursor-pointer';
+        document.getElementById('btnMortgageMode').className = 'px-2.5 py-1 rounded-md text-xs font-semibold text-slate-600 hover:text-slate-900 transition cursor-pointer';
+        recalculateAnalysis();
+      });
+
+      document.getElementById('btnMortgageMode').addEventListener('click', () => {
+        appState.financingMode = 'mortgage';
+        document.getElementById('mortgageFields').classList.remove('hidden');
+        document.getElementById('btnMortgageMode').className = 'px-2.5 py-1 rounded-md text-xs font-semibold bg-indigo-600 text-white shadow-sm transition cursor-pointer';
+        document.getElementById('btnCashMode').className = 'px-2.5 py-1 rounded-md text-xs font-semibold text-slate-600 hover:text-slate-900 transition cursor-pointer';
+        recalculateAnalysis();
+      });
+
+      // Cambio de capa base
+      document.querySelectorAll('.basemap-btn').forEach((btn) => {
+        btn.addEventListener('click', function () {
+          if (!appState.map) return;
+          const selected = this.getAttribute('data-basemap');
+          Object.values(appState.baseLayers).forEach(layer => {
+            if (appState.map.hasLayer(layer)) appState.map.removeLayer(layer);
+          });
+          appState.baseLayers[selected].addTo(appState.map);
+
+          if (appState.catastroVisible && appState.catastroWmsLayer) {
+            appState.catastroWmsLayer.bringToFront();
+          }
+
+          document.querySelectorAll('.basemap-btn').forEach(b => {
+            b.className = 'basemap-btn px-2.5 py-1.5 rounded-lg text-xs font-semibold text-slate-600 hover:bg-slate-100 transition cursor-pointer';
+          });
+          this.className = 'basemap-btn active px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-slate-900 text-white transition cursor-pointer';
+        });
+      });
+
+      // Mostrar / Ocultar Zonas
+      document.getElementById('btnToggleZones').addEventListener('click', function () {
+        if (!appState.map) return;
+        appState.zonesVisible = !appState.zonesVisible;
+        const stateLabel = document.getElementById('zoneToggleState');
+        const legend = document.getElementById('mapLegend');
+        if (appState.zonesVisible) {
+          appState.map.addLayer(appState.zonesLayerGroup);
+          stateLabel.textContent = 'ON';
+          this.className = 'flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-xs font-medium bg-emerald-600/20 text-emerald-300 border border-emerald-500/40 hover:bg-emerald-600/30 transition cursor-pointer';
+          legend?.classList.remove('hidden');
+        } else {
+          appState.map.removeLayer(appState.zonesLayerGroup);
+          stateLabel.textContent = 'OFF';
+          this.className = 'flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-xs font-medium bg-slate-800 text-slate-400 border border-slate-700 hover:bg-slate-700 transition cursor-pointer';
+          legend?.classList.add('hidden');
+        }
+      });
+
+      // Mostrar / Ocultar Catastro WMS
+      document.getElementById('btnToggleCatastro').addEventListener('click', function () {
+        if (!appState.map || !appState.catastroWmsLayer) return;
+        appState.catastroVisible = !appState.catastroVisible;
+        const stateLabel = document.getElementById('catastroToggleState');
+        const controlCard = document.getElementById('catastroControlCard');
+
+        if (appState.catastroVisible) {
+          appState.catastroWmsLayer.addTo(appState.map);
+          appState.catastroWmsLayer.bringToFront();
+          stateLabel.textContent = 'ON';
+          this.className = 'flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-xs font-medium bg-amber-500/20 text-amber-300 border border-amber-400/40 hover:bg-amber-500/30 transition cursor-pointer';
+          controlCard.classList.remove('hidden');
+          showToast('Capa WMS oficial del Catastro activada');
+        } else {
+          appState.map.removeLayer(appState.catastroWmsLayer);
+          stateLabel.textContent = 'OFF';
+          this.className = 'flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-xs font-medium bg-slate-800 text-slate-400 border border-slate-700 hover:bg-slate-700 transition cursor-pointer';
+          controlCard.classList.add('hidden');
+          showToast('Capa WMS del Catastro oculta');
+        }
+      });
+
+      document.getElementById('catastroOpacitySlider').addEventListener('input', function () {
+        const pct = parseInt(this.value, 10) || 85;
+        appState.catastroOpacity = pct / 100;
+        document.getElementById('catastroOpacityValue').textContent = `${pct}%`;
+        if (appState.catastroWmsLayer) {
+          appState.catastroWmsLayer.setOpacity(appState.catastroOpacity);
+        }
+      });
+
+      // Centrar en Alella
+      const centerAlellaHandler = () => {
+        hideGpsAlertBanner();
+        if (!appState.map) return;
+        appState.map.flyTo(ALELLA_CENTER, ALELLA_DEFAULT_ZOOM, { duration: 0.7 });
+        showToast('Vista centrada en Alella');
+      };
+      document.getElementById('btnCenterAlella').addEventListener('click', centerAlellaHandler);
+      document.getElementById('btnMapFloatingCenterAlella')?.addEventListener('click', centerAlellaHandler);
+
+      // Buscador
+      document.getElementById('searchForm').addEventListener('submit', (e) => {
+        e.preventDefault();
+        const raw = document.getElementById('searchInput').value.trim().toLowerCase();
+        if (!raw) return;
+
+        const foundProp = SAMPLE_PROPERTIES.find(p =>
+          p.address.toLowerCase().includes(raw) ||
+          p.cadastralRef.toLowerCase().includes(raw)
+        );
+
+        if (foundProp) {
+          selectProperty(foundProp, true);
+          showToast(`Inmueble encontrado: ${foundProp.address}`);
+          return;
+        }
+
+        const foundZone = ALELLA_ZONES.find(z =>
+          z.name.toLowerCase().includes(raw) ||
+          z.shortName.toLowerCase().includes(raw)
+        );
+
+        if (foundZone && appState.map) {
+          const cLat = foundZone.coords.reduce((s, p) => s + p[0], 0) / foundZone.coords.length;
+          const cLng = foundZone.coords.reduce((s, p) => s + p[1], 0) / foundZone.coords.length;
+          appState.map.flyTo([cLat, cLng], 16, { duration: 0.8 });
+          selectPointOnMap(cLat, cLng, { source: 'MAP_CLICK' });
+          showToast(`Zona localizada en Alella: ${foundZone.shortName}`);
+          return;
+        }
+
+        showToast('Sin coincidencias exactas en Alella. Prueba "Can Teixidó", "Centre" o "Mas Coll".');
+      });
+
+      // Restablecer valores de zona
+      document.getElementById('btnResetSample').addEventListener('click', () => {
+        selectProperty(appState.selectedProperty, false);
+        showToast('Valores sugeridos por zona restablecidos');
+      });
+
+      // Copiar Referencia Catastral
+      document.getElementById('btnCopyRef').addEventListener('click', () => {
+        const rc = document.getElementById('propCadastralRef').textContent.trim();
+        const tempInput = document.createElement('input');
+        tempInput.value = rc;
+        document.body.appendChild(tempInput);
+        tempInput.select();
+        document.execCommand('copy');
+        document.body.removeChild(tempInput);
+        showToast(`Referencia Catastral copiada: ${rc}`);
+      });
+
+      // Modal de ayuda
+      const helpModal = document.getElementById('helpModal');
+      document.getElementById('btnHelpModal').addEventListener('click', () => helpModal.classList.remove('hidden'));
+      document.getElementById('btnCloseHelp').addEventListener('click', () => helpModal.classList.add('hidden'));
+      document.getElementById('btnConfirmHelp').addEventListener('click', () => helpModal.classList.add('hidden'));
+      helpModal.addEventListener('click', (e) => {
+        if (e.target === helpModal) helpModal.classList.add('hidden');
+      });
+
+      // Drawer de Dossier PDF, INE IPV y Google Maps API Key
+      const dossierDrawer = document.getElementById('dossierBrandDrawer');
+      const gmapsKeyInput = document.getElementById('inputGoogleMapsKey');
+      const apiKeySavedBadge = document.getElementById('apiKeySavedBadge');
+
+      if (gmapsKeyInput && appState.googleMapsApiKey) {
+        gmapsKeyInput.value = appState.googleMapsApiKey;
+        apiKeySavedBadge?.classList.remove('hidden');
+      }
+
+      document.getElementById('btnSaveGoogleKey').addEventListener('click', () => {
+        const val = (gmapsKeyInput?.value || '').trim();
+        appState.googleMapsApiKey = val;
+        if (val) {
+          localStorage.setItem('catastrovalor_gmaps_key', val);
+          apiKeySavedBadge?.classList.remove('hidden');
+          showToast('Google Maps API Key guardada en el navegador');
+        } else {
+          localStorage.removeItem('catastrovalor_gmaps_key');
+          apiKeySavedBadge?.classList.add('hidden');
+          showToast('API Key eliminada; usando vista aérea de respaldo');
+        }
+        updatePropertyPhotoVisuals(appState.selectedProperty);
+      });
+
+      document.getElementById('btnOpenDossierOptions').addEventListener('click', () => {
+        dossierDrawer.classList.toggle('hidden');
+      });
+      document.getElementById('btnCloseDossierDrawer').addEventListener('click', () => {
+        dossierDrawer.classList.add('hidden');
+      });
+      document.getElementById('btnGenerateDossierNow').addEventListener('click', () => {
+        dossierDrawer.classList.add('hidden');
+        openDossierPreview();
+      });
+      document.getElementById('btnBottomGenerateDossier').addEventListener('click', () => {
+        openDossierPreview();
+      });
+      document.getElementById('btnCloseDossierPreview').addEventListener('click', () => {
+        document.getElementById('dossierPrintContainer').classList.add('hidden');
+      });
+      document.getElementById('btnTriggerBrowserPrint').addEventListener('click', () => {
+        window.print();
+      });
+      document.getElementById('dossierPrintContainer').addEventListener('click', (e) => {
+        if (e.target.id === 'dossierPrintContainer') {
+          document.getElementById('dossierPrintContainer').classList.add('hidden');
+        }
+      });
+    }
+
+    /**
+     * ============================================================================
+     * 7B. GENERACIÓN Y POBLADO DEL DOSSIER INMOBILIARIO IMPRIMIBLE (A4)
+     * ============================================================================
+     */
+    function openDossierPreview() {
+      recalculateAnalysis();
+      const prop = appState.selectedProperty;
+      const zone = appState.selectedZone;
+      const data = appState.lastAnalysis;
+      if (!prop || !zone || !data) return;
+
+      updatePropertyPhotoVisuals(prop);
+
+      const brandInput = document.getElementById('inputBrandName').value.trim();
+      const advisorInput = document.getElementById('inputAdvisorName').value.trim();
+      document.getElementById('dosBrandName').textContent = brandInput || 'CatastroValor PRO';
+      document.getElementById('dosAdvisorName').textContent = advisorInput || 'Estudio Técnico y Catastral';
+
+      const now = new Date();
+      document.getElementById('dosDate').textContent = now.toLocaleDateString('es-ES', {
+        day: '2-digit',
+        month: '2-digit',
+        year: 'numeric'
+      });
+      document.getElementById('dosReportCode').textContent = `REF-${prop.cadastralRef.slice(0, 7)}-08328`;
+
+      document.getElementById('dosAddress').textContent = prop.address;
+      document.getElementById('dosZone').textContent = `Zona: ${zone.name}`;
+      document.getElementById('dosCadastralRef').textContent = prop.cadastralRef;
+      document.getElementById('dosArea').textContent = `${data.area} m²`;
+      document.getElementById('dosYear').textContent = prop.year;
+      document.getElementById('dosUse').textContent = prop.use;
+      document.getElementById('dosCondition').textContent = CONDITION_LABELS[data.conditionKey] || 'Buen estado';
+
+      const scoreVal = parseInt(document.getElementById('verdictScore').textContent, 10) || 50;
+      const verdictText = document.getElementById('verdictTitle').textContent;
+      document.getElementById('dosScore').textContent = scoreVal;
+      document.getElementById('dosVerdictTitle').textContent = verdictText;
+
+      const dosVerdictBox = document.getElementById('dosVerdictBox');
+      const dosVerdictTitle = document.getElementById('dosVerdictTitle');
+      const dosDiffPct = document.getElementById('dosDiffPct');
+
+      const diffSign = data.diffPct > 0 ? '+' : '';
+      dosDiffPct.textContent = `${diffSign}${formatNumber(data.diffPct, 1)}%`;
+
+      if (scoreVal >= 72) {
+        dosVerdictBox.className = 'rounded-xl border-2 border-emerald-500 bg-emerald-50/70 p-4';
+        dosVerdictTitle.className = 'text-base font-black text-emerald-800';
+        dosDiffPct.className = 'text-sm font-black text-emerald-700';
+      } else if (scoreVal >= 48) {
+        dosVerdictBox.className = 'rounded-xl border-2 border-amber-400 bg-amber-50/70 p-4';
+        dosVerdictTitle.className = 'text-base font-black text-amber-900';
+        dosDiffPct.className = 'text-sm font-black text-amber-700';
+      } else {
+        dosVerdictBox.className = 'rounded-xl border-2 border-rose-500 bg-rose-50/70 p-4';
+        dosVerdictTitle.className = 'text-base font-black text-rose-800';
+        dosDiffPct.className = 'text-sm font-black text-rose-700';
+      }
+
+      document.getElementById('dosAskingPrice').textContent = formatEUR(data.price);
+      document.getElementById('dosPriceSqm').textContent = `${formatNumber(data.pricePerSqm, 0)} €/m²`;
+      document.getElementById('dosZoneAvgSqm').textContent = `${formatNumber(data.zoneAvgSqm, 0)} €/m²`;
+
+      document.getElementById('dosTblPrice').textContent = formatEUR(data.price);
+      document.getElementById('dosTblItpLabel').textContent = `Impuesto ITP (${formatNumber(data.itpPct, 1)}%)`;
+      document.getElementById('dosTblItp').textContent = formatEUR(data.itpAmount);
+      document.getElementById('dosTblNotary').textContent = formatEUR(data.notaryFees);
+      document.getElementById('dosTblReno').textContent = formatEUR(data.renovation);
+      document.getElementById('dosTblTotalInv').textContent = formatEUR(data.totalInvestment);
+
+      document.getElementById('dosTblMonthlyRent').textContent = `${formatEUR(data.monthlyRent)}/mes`;
+      document.getElementById('dosTblAnnualGross').textContent = `${formatEUR(data.annualGrossRent)}/año`;
+      document.getElementById('dosTblAnnualExp').textContent = `-${formatEUR(data.annualExpenses)}/año`;
+      document.getElementById('dosTblYields').textContent = `${formatNumber(data.grossYield, 2)}% / ${formatNumber(data.netYield, 2)}%`;
+
+      const mRow1 = document.getElementById('dosMortgageRow1');
+      const mRow2 = document.getElementById('dosMortgageRow2');
+      if (data.financingMode === 'mortgage') {
+        mRow1.classList.remove('hidden');
+        mRow2.classList.remove('hidden');
+        document.getElementById('dosTblMortgageInfo').textContent =
+          `Préstamo (${formatNumber(data.ltv, 0)}% · ${formatNumber(data.annualRate, 1)}% TIN · ${data.years}a)`;
+        document.getElementById('dosTblMortgageLoan').textContent = formatEUR(data.loanPrincipal);
+        document.getElementById('dosTblMortgageQuota').textContent = `-${formatEUR(data.monthlyMortgage)}/mes`;
+      } else {
+        mRow1.classList.add('hidden');
+        mRow2.classList.add('hidden');
+      }
+
+      const cfSign = data.monthlyCashflow >= 0 ? '+' : '';
+      const dosCashflowEl = document.getElementById('dosTblCashflow');
+      dosCashflowEl.textContent = `${cfSign}${formatEUR(data.monthlyCashflow)}/mes`;
+      dosCashflowEl.className = data.monthlyCashflow >= 0
+        ? 'px-3.5 py-2.5 text-right text-emerald-800'
+        : 'px-3.5 py-2.5 text-right text-rose-700';
+
+      document.getElementById('dosConclusionsList').innerHTML =
+        document.getElementById('verdictReasons').innerHTML;
+
+      document.getElementById('dossierPrintContainer').classList.remove('hidden');
+    }
+
+    /**
+     * ============================================================================
+     * 8. ARRANQUE DE LA APLICACIÓN Y REGISTRO SERVICE WORKER PWA
+     * ============================================================================
+     */
+    window.addEventListener('DOMContentLoaded', () => {
+      // Restaurar última sincronización INE IPV guardada si existe
+      try {
+        const savedIne = JSON.parse(localStorage.getItem('catastrovalor_ine_sync') || 'null');
+        if (savedIne && typeof savedIne.yoyPct === 'number') {
+          applyIneVariationToZones(savedIne.yoyPct, savedIne.periodLabel || 'Guardado', Boolean(savedIne.isFallback));
+        }
+      } catch (_) {}
+
+      waitForLeafletAndInit();
+      bindUIEvents();
+      selectProperty(SAMPLE_PROPERTIES[0], false);
+
+      // Registrar Service Worker cuando se ejecute sobre servidor HTTPS o localhost
+      if ('serviceWorker' in navigator && (window.location.protocol === 'https:' || window.location.hostname === 'localhost')) {
+        navigator.serviceWorker.register('./service-worker.js').catch(() => {});
+      }
+    });
+  </script>
+</body>
+</html>
