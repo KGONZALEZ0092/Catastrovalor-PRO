@@ -1,0 +1,8 @@
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "catastrovalor-alella",
+  "compatibility_date": "2026-12-10",
+  "assets": {
+    "directory": "./public"
+  }
+}
