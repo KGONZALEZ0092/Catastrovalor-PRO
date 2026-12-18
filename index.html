@@ -3760,7 +3760,9 @@
       // =====================================================================
       const CATASTRO_PROXY_URL = "/api/Catastro";
       const OVC_DIRECT_BASE = "https://ovc.catastro.meh.es/ovcservweb/OVCSWLocalizacionRC";
-      let catastroProxyAvailable = location.protocol.startsWith("http");
+      // El proxy solo existe en el despliegue de Cloudflare Workers. En GitHub Pages
+      // (hosting estático, sin servidor) o abriendo el HTML en local se consulta directo.
+      let catastroProxyAvailable = location.protocol.startsWith("http") && !/\.github\.io$/i.test(location.hostname);
 
       const looksLikeCatastroXml = (text) => /<consulta_|catastro\.meh\.es/i.test(text || "");
 
