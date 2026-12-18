@@ -576,6 +576,13 @@
     }
     .portal-results.collapsed .pr-list { display: none; }
 
+    /* Controles de Leaflet por encima de la barra inferior */
+    .leaflet-bottom { bottom: 64px; }
+    .leaflet-control-attribution { max-width: 70vw; white-space: normal; font-size: 10px; line-height: 1.3; }
+    @media (max-width: 768px) {
+      body.mode-data .leaflet-bottom.leaflet-right .leaflet-control-zoom { display: none; }
+    }
+
     .price-pin {
       background: linear-gradient(180deg, rgba(12, 22, 39, 0.98), rgba(7, 13, 25, 0.98));
       border: 1.5px solid #4ade80;
@@ -2086,7 +2093,17 @@
     (function () {
       const sp = document.getElementById("splashScreen");
       if (!sp) return;
-      const dismiss = () => sp.classList.add("dismissed");
+      const dismiss = () => {
+        sp.classList.add("dismissed");
+        try { sessionStorage.setItem("viviendia_splash_seen", "1"); } catch (_) {}
+      };
+      // Sin pantalla de bienvenida al recargar o al abrir un enlace compartido de una parcela
+      let seen = false;
+      try { seen = sessionStorage.getItem("viviendia_splash_seen") === "1"; } catch (_) {}
+      if (seen || /^#data=/.test(location.hash)) {
+        sp.classList.add("dismissed");
+        return;
+      }
       sp.addEventListener("click", dismiss);
       sp.addEventListener("touchend", dismiss, { passive: true });
       sp.addEventListener("keydown", (e) => {
@@ -2744,9 +2761,10 @@
       const mainMap = L.map("mainMap", {
         center: [DEFAULT_GPS.lat, DEFAULT_GPS.lng],
         zoom: 15,
-        zoomControl: true,
+        zoomControl: false,
         attributionControl: true
       });
+      L.control.zoom({ position: "bottomright", zoomInTitle: "Acercar", zoomOutTitle: "Alejar" }).addTo(mainMap);
 
       const osmTileLayer = L.tileLayer.wms("https://www.ign.es/wms-inspire/ign-base", {
         layers: "IGNBaseTodo",
@@ -5191,6 +5209,7 @@
         let rc14 = "";
         let requestedRc = (presetRc || "").replace(/\s+/g, "").toUpperCase();
         if (!RC_REGEX.test(requestedRc)) requestedRc = "";
+        state.pendingRc = requestedRc;
         syncDataTools();
         // Las afecciones se consultan en el punto de referencia de la parcela (siempre dentro de ella)
         let afPoint = [lat, lng];
@@ -5404,7 +5423,15 @@
         return { invalid: true };
       }
 
+      // Un arrastre (o un pellizco) no debe contar como clic en la parcela
+      let lastDragEnd = 0;
+      let downPt = null;
+      mainMap.on("dragend zoomend", () => { lastDragEnd = Date.now(); });
+      mainMap.getContainer().addEventListener("pointerdown", (e) => { downPt = [e.clientX, e.clientY]; }, true);
       mainMap.on("click", (e) => {
+        const oe = e.originalEvent;
+        const moved = downPt && oe && Math.hypot(oe.clientX - downPt[0], oe.clientY - downPt[1]) > 6;
+        if (moved || Date.now() - lastDragEnd < 350) return;
         if (state.mode === "data") {
           if (state.rulerActive) {
             addRulerPoint(e.latlng.lat, e.latlng.lng);
@@ -6298,11 +6325,35 @@
         updateDataLayersCounter();
       }
 
+      const COVER_CAT = { name: "Cataluña", test: (lat, lng) => lat >= 40.5 && lat <= 42.9 && lng >= 0.15 && lng <= 3.35 };
+      const COVER_BCN = { name: "la provincia de Barcelona", test: (lat, lng) => lat >= 41.19 && lat <= 42.33 && lng >= 1.35 && lng <= 2.8 };
+      ["natura", "pein"].forEach((k) => { const d = THEMATIC_LAYERS.find((x) => x.key === k); if (d) d.cover = COVER_CAT; });
+      ["parcs", "muc_clas", "muc_qual"].forEach((k) => { const d = THEMATIC_LAYERS.find((x) => x.key === k); if (d) d.cover = COVER_BCN; });
+      // Las capas activas se recuerdan entre visitas
+      function saveLayerPrefs() {
+        safeSet("viviendia_layers_v1", THEMATIC_LAYERS.filter((d) => state.dataLayers[d.key]).map((d) => d.key));
+      }
+      // Aviso al salir de la zona con cobertura de una capa activa
+      let coverWarned = "";
+      mainMap.on("moveend", () => {
+        if (state.mode !== "data") return;
+        const c = mainMap.getCenter();
+        const off = THEMATIC_LAYERS.filter((d) => d.cover && state.dataLayers[d.key] && !d.cover.test(c.lat, c.lng));
+        const key = off.map((d) => d.key).join(",");
+        if (key && key !== coverWarned) showToast(`Fuera de cobertura aquí: ${off.map((d) => d.label).join(", ")}.`);
+        coverWarned = key;
+      });
+
       function setThematicLayer(key, on) {
         const def = THEMATIC_LAYERS.find((d) => d.key === key);
         if (!def) return;
         const lyr = getThematicLayer(def);
         state.dataLayers[key] = Boolean(on);
+        if (on && def.cover) {
+          const c = mainMap.getCenter();
+          if (!def.cover.test(c.lat, c.lng)) showToast(`«${def.label}» solo tiene datos en ${def.cover.name}: aquí no se pinta nada.`);
+        }
+        saveLayerPrefs();
         if (key === "radon") document.getElementById("legendRadon").hidden = !on;
         if (key === "precio") document.getElementById("legendPrecio").hidden = !on;
         if (key === "alquiler") document.getElementById("legendAlquiler").hidden = !on;
@@ -6375,6 +6426,22 @@
         };
         btn?.addEventListener("click", () => setOpen(panel?.hidden));
         document.getElementById("btnCloseLayersPanel")?.addEventListener("click", () => setOpen(false));
+      })();
+
+      // Restaura las capas que el usuario tenía activas en su última visita
+      (function restoreLayerPrefs() {
+        const keys = safeGet("viviendia_layers_v1", []);
+        if (!Array.isArray(keys)) return;
+        keys.forEach((k) => {
+          const def = THEMATIC_LAYERS.find((d) => d.key === k);
+          const cb = document.querySelector(`[data-thematic="${k}"]`);
+          if (!def || !cb) return;
+          cb.checked = true;
+          const cover = def.cover;
+          def.cover = null; // sin avisos de cobertura al cargar
+          setThematicLayer(k, true);
+          def.cover = cover;
+        });
       })();
 
       // ---------- Consultas puntuales (GetFeatureInfo, JSONP, JSON) ----------
@@ -6586,12 +6653,18 @@
           html += afRow("Espacios protegidos", "Por ahora solo en Cataluña", "na");
         }
 
-        if (sigpac.status === "fulfilled") {
+        if (state.catastro?.clase === "UR") {
+          html += afRow("SIGPAC", "No aplica (suelo urbano)", "na");
+        } else if (sigpac.status === "fulfilled") {
           const p = sigpac.value;
           if (p) {
             const parts = [p.uso_sigpac ? titleCase(String(p.uso_sigpac)) : "", Number.isFinite(Number(p.pendiente)) ? `pendiente ${p.pendiente} %` : "",
               p.poligono != null ? `pol. ${p.poligono} · parc. ${p.parcela} · rec. ${p.recinto}` : ""].filter(Boolean);
-            html += afRow("SIGPAC", esc(parts.join(" · ")));
+            // SIGPAC se consulta en un punto: si su polígono/parcela no coincide con la parcela catastral, se avisa
+            const cp = String(state.catastro?.rc14 || state.rc || "");
+            const catPol = /^\d{5}A\d{3}\d{5}/.test(cp) ? [parseInt(cp.slice(6, 9), 10), parseInt(cp.slice(9, 14), 10)] : null;
+            const mismatch = catPol && p.poligono != null && (Number(p.poligono) !== catPol[0] || Number(p.parcela) !== catPol[1]);
+            html += afRow("SIGPAC (recinto en el punto)", `${esc(parts.join(" · "))}${mismatch ? `<br/><small>No coincide con la parcela catastral (pol. ${catPol[0]} · parc. ${catPol[1]}): el punto puede caer en un camino o en una parcela vecina.</small>` : ""}`);
             summary.rows.push(["SIGPAC", parts.join(" · ")]);
           } else html += afRow("SIGPAC", "Sin recinto en este punto", "na");
         } else html += afRow("SIGPAC", na, "na");
@@ -6635,7 +6708,8 @@
 
       // ---------- Herramientas: compartir, Street View, exportar parcela ----------
       function currentShareUrl() {
-        const params = `data=${state.lat.toFixed(6)},${state.lng.toFixed(6)}${state.rc ? `&rc=${encodeURIComponent(state.rc)}` : ""}`;
+        const rc = state.rc || state.pendingRc || "";
+        const params = `data=${state.lat.toFixed(6)},${state.lng.toFixed(6)}${rc ? `&rc=${encodeURIComponent(rc)}` : ""}`;
         return `${location.origin}${location.pathname}#${params}`;
       }
 
@@ -6645,10 +6719,17 @@
         const hasParcel = Boolean(state.catastro?.parcel?.polygons?.length);
         ["btnExportGeoJson", "btnExportKml"].forEach((id) => {
           const b = document.getElementById(id);
-          if (b) b.disabled = !hasParcel;
+          if (b) {
+            b.disabled = !hasParcel;
+            b.title = hasParcel ? "Descargar el contorno de la parcela" : "Disponible cuando el Catastro devuelve el contorno de la parcela";
+          }
         });
-        if (state.mode === "data" && history.replaceState) {
-          history.replaceState(null, "", currentShareUrl());
+        if (state.mode === "data" && history.replaceState && !restoringHistory) {
+          const url = currentShareUrl();
+          const spot = `${state.lat.toFixed(5)},${state.lng.toFixed(5)}`;
+          // Punto nuevo → nueva entrada del historial; mismo punto (p. ej. llega la RC) → se actualiza
+          if (history.state?.spot === spot) history.replaceState({ spot }, "", url);
+          else history.pushState({ spot }, "", url);
         }
       }
 
@@ -6735,6 +6816,26 @@
       });
 
       // Enlace compartido: #data=lat,lng&rc=XXXX
+      let restoringHistory = false;
+      // Atrás / Adelante del navegador: vuelve a la parcela anterior o al portal sin salir de Viviendia
+      window.addEventListener("popstate", () => {
+        const spot = readShareHash();
+        restoringHistory = true;
+        try {
+          if (spot) {
+            if (state.mode !== "data") setAppMode("data", { centerTarget: true, lat: spot.lat, lng: spot.lng, rc: spot.rc });
+            else {
+              mainMap.setView([spot.lat, spot.lng], Math.max(mainMap.getZoom(), 18), { animate: false });
+              inspectPointData(spot.lat, spot.lng, spot.rc);
+            }
+          } else if (state.mode === "data") {
+            setAppMode("viviendia", { returnToSearch: false });
+          }
+        } finally {
+          setTimeout(() => { restoringHistory = false; }, 0);
+        }
+      });
+
       function readShareHash() {
         const m = location.hash.match(/^#data=(-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?)(?:&rc=([0-9A-Za-z]{14}(?:[0-9A-Za-z]{6})?))?/);
         if (!m) return null;
@@ -7394,6 +7495,7 @@
       // =====================================================================
       function setAppMode(nextMode, payload = {}) {
         const isData = nextMode === "data";
+        if (!isData && state.mode === "data" && location.hash && !restoringHistory) history.pushState({ portal: true }, "", location.pathname + location.search);
         state.mode = isData ? "data" : "viviendia";
         if (cmpMarkers) {
           if (isData) cmpMarkers.addTo(mainMap);
