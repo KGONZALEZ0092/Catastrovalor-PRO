@@ -44,7 +44,7 @@
       left: 10px;
       right: 10px;
       bottom: 8px;
-      height: 50px;
+      height: 54px;
       z-index: 1450;
       background: rgba(7, 13, 25, 0.96);
       backdrop-filter: blur(14px);
@@ -76,6 +76,8 @@
       transition: all 0.2s ease;
     }
 
+    .neon-nav-btn { flex-direction: column; gap: 1px; height: 44px !important; }
+    .nav-lbl { font-size: 0.6rem; font-weight: 700; line-height: 1; letter-spacing: 0.01em; }
     .neon-nav-btn svg {
       width: 20px;
       height: 20px;
@@ -1324,9 +1326,7 @@
       font-size: 0.75rem;
       font-weight: 600;
       color: #cbd5e1;
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
+      overflow-wrap: anywhere;
     }
 
     .key-distances-list {
@@ -1350,9 +1350,7 @@
     .key-distance-label {
       color: #e2e8f0;
       font-weight: 600;
-      overflow: hidden;
-      text-overflow: ellipsis;
-      white-space: nowrap;
+      overflow-wrap: anywhere;
     }
 
     .key-distance-val {
@@ -1919,7 +1917,7 @@
     .cat-unit-row:hover { border-color: var(--accent-border); }
     .cat-unit-row.selected { border-color: var(--accent); background: var(--accent-soft); }
     .cat-unit-loc { font-weight: 800; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-    .cat-unit-use { color: #cbd5e1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .cat-unit-use { color: #cbd5e1; overflow-wrap: anywhere; }
     .cat-unit-m2 { color: #86efac; font-weight: 800; white-space: nowrap; }
 
     .demo-badge {
@@ -2038,6 +2036,7 @@
       line-height: 1.35;
     }
     .afeccion-row.muted { display: block; color: #94a3b8; }
+    #pubYieldSummary { white-space: normal; text-align: right; max-width: 60%; }
     .afeccion-label { color: #94a3b8; font-weight: 700; }
     .afeccion-val { color: #e2e8f0; overflow-wrap: anywhere; }
     .afeccion-val.yes { color: #fca5a5; font-weight: 800; }
@@ -2251,6 +2250,7 @@
       <svg viewBox="0 0 24 24">
         <path d="M3 10.5L12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1v-9.5z" />
       </svg>
+      <span class="nav-lbl">Inicio</span>
     </button>
 
     <button type="button" class="neon-nav-btn" data-nav="search" id="btnNavSearch" aria-label="Buscar en mapa" title="Buscar en mapa">
@@ -2258,6 +2258,7 @@
         <circle cx="11" cy="11" r="7" />
         <line x1="21" y1="21" x2="16.65" y2="16.65" />
       </svg>
+      <span class="nav-lbl">Mapa</span>
     </button>
 
     <button type="button" class="neon-nav-btn" data-nav="publish" aria-label="Publicar anuncio" title="Publicar anuncio">
@@ -2265,12 +2266,14 @@
         <line x1="12" y1="5" x2="12" y2="19" />
         <line x1="5" y1="12" x2="19" y2="12" />
       </svg>
+      <span class="nav-lbl">Publicar</span>
     </button>
 
     <button type="button" class="neon-nav-btn" data-nav="favorites" id="btnNavFavorites" aria-label="Favoritos" title="Favoritos">
       <svg viewBox="0 0 24 24">
         <path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z" />
       </svg>
+      <span class="nav-lbl">Favoritos</span>
     </button>
 
     <button type="button" class="neon-nav-btn" data-nav="data" aria-label="Viviendia Data" title="Viviendia Data">
@@ -2279,6 +2282,7 @@
         <polyline points="2 12 12 17 22 12" />
         <polyline points="2 17 12 22 22 17" />
       </svg>
+      <span class="nav-lbl">Data</span>
     </button>
   </nav>
 
@@ -2613,17 +2617,17 @@
         <div class="field-col">
           <label for="calcEstado">Estado conservación</label>
           <select id="calcEstado" class="p-select">
-            <option value="1.12">Obra nueva / Reformado (+12%)</option>
-            <option value="1.00" selected>Buen estado (Base)</option>
-            <option value="0.86">A reformar (-14%)</option>
+            <option value="1.12">Nuevo o reformado (+12 %)</option>
+            <option value="1.00" selected>Buen estado</option>
+            <option value="0.86">A reformar (−14 %)</option>
           </select>
         </div>
         <div class="field-col">
           <label for="calcExtra">Extras (garaje/terraza)</label>
           <select id="calcExtra" class="p-select">
             <option value="1.00" selected>Sin extras</option>
-            <option value="1.06">Terraza o Garaje (+6%)</option>
-            <option value="1.12">Ambos + Ascensor (+12%)</option>
+            <option value="1.06">Terraza o garaje (+6 %)</option>
+            <option value="1.12">Ambos y ascensor (+12 %)</option>
           </select>
         </div>
       </div>
@@ -4860,6 +4864,20 @@
         "4_3_publicServices": "Servicios públicos"
       };
 
+      // El Catastro devuelve algunos usos como artículos de ley: se traducen
+      const USO_LEY = {
+        "8.2a": "Inmueble especial · producción de energía",
+        "8.2b": "Inmueble especial · presa o embalse",
+        "8.2c": "Inmueble especial · autopista o túnel de peaje",
+        "8.2d": "Inmueble especial · aeropuerto o puerto comercial"
+      };
+      function usoText(luso) {
+        const t = String(luso || "").trim();
+        const m = t.match(/RDL\s*1\/2004\s*(8\.2\s*[a-d])/i);
+        if (m) return USO_LEY[m[1].replace(/\s+/g, "").toLowerCase()] || "Inmueble de características especiales";
+        return t;
+      }
+
       // Edificio: inmuebles, viviendas, superficie, uso, año y foto de fachada (INSPIRE Buildings)
       async function catBuilding(rc14) {
         const [bText, pText] = await Promise.all([
@@ -4943,7 +4961,7 @@
           units: units.map((u) => ({
             rc: rcFromObj(u.rc || u.idbi?.rc),
             loc: unitLocation(u.dt?.locs?.lous?.lourb?.loint),
-            uso: u.debi?.luso || "",
+            uso: usoText(u.debi?.luso),
             sfc: parseFloat(u.debi?.sfc || "") || null,
             cpt: u.debi?.cpt || "",
             ant: u.debi?.ant || ""
@@ -5130,7 +5148,7 @@
           const dnp = await catDnprc(unit.rc);
           if (seq !== inspectQuerySeq) return;
           const bi = dnp.bico?.bi;
-          setText("pubUsoSup", bi?.debi?.luso || unit.uso || "—");
+          setText("pubUsoSup", usoText(bi?.debi?.luso) || unit.uso || "—");
           setText("pubYear", yearText(cat.building?.year, bi?.debi?.ant || unit.ant));
           renderConstructions(dnp.bico, `Construcciones · ${unit.loc || unit.rc}`);
           updateQuickValuation(parseFloat(bi?.debi?.sfc || "") || unit.sfc);
@@ -5304,7 +5322,8 @@
           }
 
           const partial = [parcelRes, buildingRes].some((r) => r.status !== "fulfilled");
-          setCatStatus(partial ? "Datos del Catastro cargados. Algunos datos del edificio no están disponibles ahora mismo." : "");
+          setCatStatus("");
+          if (partial) showToast("Algunos datos del edificio (contorno o plantas) no están disponibles ahora mismo");
         } catch (err) {
           if (isStale()) return;
           if (err?.notFound) {
@@ -6697,7 +6716,7 @@
           }
           diba.value.qual.forEach((q) => {
             const txt = `${q["Qualificació"] || q._value || ""}${q.D_QUAL_AJT ? ` · ${q.D_QUAL_AJT}` : ""}`;
-            uhtml += afRow("Calificación", esc(txt));
+            uhtml += afRow("Calificación", `${esc(txt)} <small>(texto original del MUC, en catalán)</small>`);
             summary.urban.push(["Calificación", txt]);
           });
           uhtml += `<div class="afeccion-row muted">Fuente: Mapa Urbanístico de Catalunya (síntesis del planeamiento). Confirma siempre con el planeamiento vigente del ayuntamiento.</div>`;
