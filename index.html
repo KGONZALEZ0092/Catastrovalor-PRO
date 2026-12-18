@@ -1031,6 +1031,34 @@
       .cee-row { grid-template-columns: 1fr; }
     }
 
+    /* Comparador */
+    .modal-box.wide { max-width: 1180px; }
+    .cmp-count { display: inline-flex; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; background: #22c55e; color: #052e16; font-size: 0.7rem; font-weight: 900; align-items: center; justify-content: center; }
+    .cmp-count[hidden] { display: none; }
+    .cmp-num { display: inline-flex; width: 20px; height: 20px; border-radius: 50%; background: #c084fc; color: #1e0b3a; font-size: 0.72rem; font-weight: 900; align-items: center; justify-content: center; flex: 0 0 auto; }
+    .cmp-pin { width: 26px; height: 26px; border-radius: 50%; background: #c084fc; color: #1e0b3a; border: 2px solid #fff; font-weight: 900; font-size: 0.8rem; display: flex; align-items: center; justify-content: center; box-shadow: 0 2px 8px rgba(0,0,0,0.5); cursor: pointer; }
+    .cmp-add-pill { background: rgba(192,132,252,0.18) !important; border-color: rgba(192,132,252,0.6) !important; color: #f3e8ff !important; font-weight: 800; }
+    .cmp-scroll { overflow-x: auto; border: 1px solid rgba(148,163,184,0.22); border-radius: 12px; }
+    .cmp-table { border-collapse: separate; border-spacing: 0; width: 100%; font-size: 0.82rem; color: #e2e8f0; }
+    .cmp-table th, .cmp-table td { padding: 8px 10px; border-bottom: 1px solid rgba(148,163,184,0.14); text-align: left; vertical-align: top; min-width: 170px; }
+    .cmp-table tbody th { position: sticky; left: 0; z-index: 1; background: #111a2e; color: #94a3b8; font-weight: 700; font-size: 0.76rem; min-width: 130px; max-width: 150px; }
+    .cmp-table thead th { background: #17112e; vertical-align: bottom; }
+    .cmp-table .cmp-corner { position: sticky; left: 0; z-index: 2; background: #17112e; min-width: 130px; }
+    .cmp-table td small, .cmp-col-head small { display: block; font-size: 0.7rem; color: #94a3b8; font-weight: 400; }
+    .cmp-col-head { display: flex; gap: 8px; align-items: flex-start; color: #f8fafc; font-size: 0.82rem; line-height: 1.3; }
+    .cmp-col-actions { display: flex; gap: 6px; margin-top: 8px; }
+    .cmp-act { font-family: inherit; font-size: 0.74rem; font-weight: 700; padding: 4px 9px; border-radius: 8px; cursor: pointer; background: #1e293b; color: #f8fafc; border: 1px solid rgba(148,163,184,0.4); }
+    .cmp-act:hover { border-color: #c084fc; }
+    .cmp-best { background: rgba(34,197,94,0.14); color: #bbf7d0; }
+    .cmp-best::after { content: " ★"; color: #4ade80; }
+    .cmp-rc { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 0.78rem; color: #4ade80; word-break: break-all; }
+    .cmp-bad { color: #fca5a5; }
+    .cmp-ok { color: #bbf7d0; }
+    @media (max-width: 768px) {
+      .cmp-table th, .cmp-table td { min-width: 140px; padding: 7px 8px; }
+      .cmp-table tbody th, .cmp-table .cmp-corner { min-width: 96px; max-width: 110px; }
+    }
+
     .popup-grid-2 {
       display: grid;
       grid-template-columns: 1fr 1fr;
@@ -2200,6 +2228,7 @@
         <div style="display:flex;gap:6px;align-items:center;">
           <button type="button" class="btn-mini-pill" id="btnToggleRulerMobile">📏 Medir</button>
           <button type="button" class="btn-mini-pill" id="btnShowPopupMobile" style="display:none;">📋 Ficha</button>
+          <button type="button" class="btn-mini-pill" id="btnOpenCompareMobile" aria-label="Comparador">⚖️ <span class="cmp-count" data-cmp-count hidden>0</span></button>
           <button type="button" class="btn-mini-pill" id="btnDataMobileValor">📊 Valoración</button>
         </div>
       </div>
@@ -2223,6 +2252,7 @@
           <button type="button" class="btn-mini-pill" id="btnLayersPanel" aria-expanded="false" aria-controls="layersPanel">🗂 Capas <span class="layers-on-count" id="layersOnCount" hidden></span></button>
           <button type="button" class="btn-mini-pill" id="btnToggleRulerDesktop">📏 Medir</button>
           <button type="button" class="btn-mini-pill" id="btnShowPopupDesktop" style="display:none;">📋 Mostrar ficha</button>
+          <button type="button" class="btn-mini-pill" id="btnOpenCompareDesktop">⚖️ Comparador <span class="cmp-count" data-cmp-count hidden>0</span></button>
           <button type="button" class="btn-mini-pill" id="btnOpenTechDesktop">📊 Valoración</button>
         </div>
       </div>
@@ -2348,6 +2378,7 @@
         <div class="cat-links-row" id="catLinks"></div>
 
         <div class="cat-links-row data-tools-row" id="dataToolsRow">
+          <button type="button" class="cat-link-pill cmp-add-pill" id="btnAddCompareFicha">⚖️ Comparar</button>
           <button type="button" class="cat-link-pill" id="btnShareSpot">🔗 Compartir</button>
           <a class="cat-link-pill" id="lnkStreetView" href="#" target="_blank" rel="noopener">🧭 Street View ↗</a>
           <button type="button" class="cat-link-pill" id="btnExportGeoJson" disabled>⬇ GeoJSON</button>
@@ -4481,13 +4512,21 @@
           },
           {
             label: `🏖️ ${nearestCoast?.name || "Playa más cercana"}`,
-            val: !nearestCoast || nearestCoast.pending ? "Buscando..." : nearestCoast.error ? "No disponible" : nearestCoast.none ? `> ${BEACH_RADIUS / 1000} km` : formatWalkDist(nearestCoast.dist)
+            val: !nearestCoast || nearestCoast.pending ? "Buscando..." : nearestCoast.error ? "No disponible" : nearestCoast.none ? `> ${BEACH_MAX_KM} km` : formatWalkDist(nearestCoast.dist)
           },
           {
             label: `🛣️ ${nearestMainRoad ? nearestMainRoad.name : "Acceso a vía principal"}`,
             val: nearestMainRoad ? formatWalkDist(nearestMainRoad.dist) : "Enlace local"
           }
         ];
+
+        state.walk = {
+          lat: state.lat,
+          lng: state.lng,
+          total: totalServices,
+          cards: cardsData.map((c) => [`${c.icon} ${c.title}`, `${c.count} · ${c.nearest}`]),
+          distances: distanceRows.map((r) => [r.label, r.val])
+        };
 
         if (distList) {
           distList.innerHTML = distanceRows.map((r) => `
@@ -4499,48 +4538,19 @@
         }
       }
 
-      // Playa más cercana: playas reales de OpenStreetMap (natural=beach), distancia al borde de la playa.
-      // (Antes se usaba la categoría "Beach" del geocodificador de ArcGIS, que devolvía comercios y calles
-      // con "playa" en el nombre y distancias que no correspondían a ninguna playa.)
-      const BEACH_RADIUS = 8000;
-      async function nearestBeachOsm(lat, lng) {
-        const q = `[out:json][timeout:20];(way(around:${BEACH_RADIUS},${lat.toFixed(5)},${lng.toFixed(5)})[natural=beach];relation(around:${BEACH_RADIUS},${lat.toFixed(5)},${lng.toFixed(5)})[natural=beach];);out geom qt 80;`;
-        const urls = ["https://overpass-api.de/api/interpreter", "https://overpass.kumi.systems/api/interpreter"];
-        let data = null;
-        let lastErr = null;
-        for (const base of urls) {
-          try {
-            const r = await fetchTextWithTimeout(`${base}?data=${encodeURIComponent(q)}`, 20000);
-            if (!r.ok) throw new Error(`HTTP ${r.status}`);
-            data = JSON.parse(r.text);
-            break;
-          } catch (err) {
-            lastErr = err;
-          }
-        }
-        if (!data) throw lastErr || new Error("Overpass no disponible");
-        // Distancia de un punto a un segmento en proyección local (metros)
-        const kx = 111320 * Math.cos((lat * Math.PI) / 180);
-        const ky = 110540;
-        const segDist = (a, b) => {
-          const ax = (a.lon - lng) * kx, ay = (a.lat - lat) * ky, bx = (b.lon - lng) * kx, by = (b.lat - lat) * ky;
-          const dx = bx - ax, dy = by - ay;
-          const len2 = dx * dx + dy * dy;
-          const t = len2 ? Math.max(0, Math.min(1, -(ax * dx + ay * dy) / len2)) : 0;
-          return Math.hypot(ax + t * dx, ay + t * dy);
-        };
+      // Playa más cercana: Guía de Playas oficial del Ministerio (3.554 playas, data/playas.json).
+      // Va en un archivo propio para no depender de servicios externos que se saturan (Overpass)
+      // ni del geocodificador de ArcGIS, que devolvía calles y comercios con "playa" en el nombre.
+      const BEACH_MAX_KM = 50;
+      async function nearestBeach(lat, lng) {
+        const data = await fetchJsonCached(`${DATA_BASE}playas.json`);
         let best = null;
-        (data.elements || []).forEach((e) => {
-          const lines = e.type === "way" ? [e.geometry || []] : (e.members || []).map((m) => m.geometry || []);
-          let d = Infinity;
-          lines.forEach((pts) => {
-            for (let i = 0; i < pts.length; i++) d = Math.min(d, segDist(pts[i], pts[Math.min(i + 1, pts.length - 1)]));
-          });
-          if (!Number.isFinite(d)) return;
-          const name = e.tags?.name || e.tags?.["name:es"] || "";
-          // A igual distancia (±150 m), mejor una playa con nombre
-          if (!best || d < best.dist - 150 || (d < best.dist + 150 && name && !best.name)) best = { dist: Math.round(d), name };
-        });
+        for (const p of data.playas) {
+          const d = haversineMeters(lat, lng, p[0], p[1]);
+          if (!best || d < best.dist) best = { dist: d, name: p[2], muni: p[3], blue: p[4] === 1 };
+        }
+        if (!best || best.dist > BEACH_MAX_KM * 1000) return null;
+        best.dist = Math.round(best.dist);
         return best;
       }
 
@@ -4567,8 +4577,8 @@
         let nearestTownhall = null;
         let nearestCoast = { pending: true };
         let nearestMainRoad = null;
-        const beachPromise = nearestBeachOsm(lat, lng).then(
-          (b) => (b ? { dist: b.dist, name: b.name ? `Playa: ${b.name}` : "Playa más cercana" } : { none: true }),
+        const beachPromise = nearestBeach(lat, lng).then(
+          (b) => (b ? { dist: b.dist, name: `${b.name || "Playa"}${b.muni && !(b.name || "").includes(b.muni) ? ` (${b.muni})` : ""}${b.blue ? " · 🏳️ bandera azul" : ""}` } : { none: true }),
           () => ({ error: true })
         );
 
@@ -4653,6 +4663,15 @@
       }
 
       // El Catastro a veces corta conexiones sueltas: un reintento corto lo resuelve casi siempre
+      let catOnRetry = null;
+      // Traduce el error técnico del navegador a algo comprensible
+      function catErrorMessage(err) {
+        const m = String(err?.message || err || "");
+        if (err?.name === "AbortError" || /abort/i.test(m)) return "no contesta a tiempo";
+        if (/failed to fetch|networkerror|load failed|network/i.test(m)) return "rechaza las conexiones";
+        if (/^HTTP 5/.test(m)) return `da un error interno (${m})`;
+        return m || "no está disponible";
+      }
       async function catFetch(url, { json = true, timeout = 10000, retries = 2 } = {}) {
         let lastErr = null;
         for (let attempt = 0; attempt <= retries; attempt++) {
@@ -4662,7 +4681,10 @@
             return json ? JSON.parse(r.text) : r.text;
           } catch (err) {
             lastErr = err;
-            if (attempt < retries) await new Promise((res) => setTimeout(res, 700 * (attempt + 1)));
+            if (attempt < retries) {
+              if (url.includes("catastro.meh.es")) catOnRetry?.(attempt + 1, retries);
+              await new Promise((res) => setTimeout(res, 700 * (attempt + 1)));
+            }
           }
         }
         throw lastErr || new Error("Catastro no disponible");
@@ -4995,9 +5017,12 @@
 
       let inspectQuerySeq = 0;
 
-      async function inspectPointData(lat, lng, presetRc = "") {
+      async function inspectPointData(lat, lng, presetRc = "", autoTry = 0) {
         const inspectSeq = ++inspectQuerySeq;
         const isStale = () => inspectSeq !== inspectQuerySeq;
+        catOnRetry = (n, total) => {
+          if (!isStale()) setCatStatus(`El Catastro tarda en responder. Reintentando (${n}/${total})...`, "loading");
+        };
         state.lat = lat;
         state.lng = lng;
         if (targetMarker) targetMarker.setLatLng([lat, lng]);
@@ -5131,7 +5156,17 @@
           setCatStatus(partial ? "Datos del Catastro cargados. Algunos datos del edificio no están disponibles ahora mismo." : "");
         } catch (err) {
           if (isStale()) return;
-          setCatStatus(`El Catastro no responde ahora mismo (${err.message || "error"}).`, "error", () => inspectPointData(lat, lng, presetRc));
+          const willRetry = autoTry < 2;
+          setCatStatus(
+            `El Catastro ${catErrorMessage(err)} ahora mismo. Es un fallo de los servidores del Catastro (Hacienda), no de Viviendia: el resto de datos de la zona se cargan igualmente.${willRetry ? " Lo volveremos a intentar solos en 30 s." : ""}`,
+            "error",
+            () => inspectPointData(lat, lng, presetRc)
+          );
+          if (willRetry) {
+            setTimeout(() => {
+              if (!isStale() && !state.catastro) inspectPointData(lat, lng, presetRc, autoTry + 1);
+            }, 30000);
+          }
         } finally {
           if (!isStale()) {
             syncDataTools();
@@ -5356,6 +5391,7 @@
         const box = document.getElementById("reportModalContent");
         if (!modal || !box) return null;
         box.innerHTML = html;
+        box.classList.remove("wide");
         modal.classList.add("open");
         box.querySelectorAll("[data-close-modal]").forEach((b) => b.addEventListener("click", () => modal.classList.remove("open")));
         return box;
@@ -5378,6 +5414,45 @@
         const sel = "referencia_cadastral,adre_a,numero,escala,pis,porta,poblacio,qualificaci_de_consum_d,energia_prim_ria_no_renovable,qualificacio_d_emissions,emissions_de_co2,data_entrada,metres_cadastre,us_edifici,motiu_de_la_certificacio";
         const url = `${CEE_CAT_API}?$select=${sel}&$where=${encodeURIComponent(`starts_with(referencia_cadastral,'${prefix}')`)}&$order=data_entrada%20DESC&$limit=200`;
         return catFetch(url, { timeout: 15000, retries: 1 });
+      }
+
+      // Último certificado de cada inmueble (la API viene ordenada del más reciente al más antiguo)
+      function ceeLatestList(rows, rc) {
+        const latest = new Map();
+        rows.forEach((r) => {
+          const k = r.referencia_cadastral || `${r.pis}-${r.porta}`;
+          if (!latest.has(k)) latest.set(k, { ...r, history: [] });
+          else latest.get(k).history.push(r);
+        });
+        let list = [...latest.values()];
+        const exact = rc.length === 20 ? list.filter((r) => r.referencia_cadastral === rc) : [];
+        if (exact.length) list = exact;
+        return list;
+      }
+      const ceeUnitLabel = (r) => [r.escala && `esc. ${r.escala}`, r.pis && `piso ${r.pis}`, r.porta && `puerta ${r.porta}`].filter(Boolean).join(" · ") || "Edificio / vivienda";
+
+      // Bloque de certificado energético para el informe PDF
+      async function ceeReportHtml(line) {
+        const rc = state.rc;
+        const lat = state.catastro?.parcel?.ref?.[0] ?? state.lat;
+        const lng = state.catastro?.parcel?.ref?.[1] ?? state.lng;
+        if (!rc) return `<div style="color:#94a3b8;">Sin referencia catastral: no se puede buscar el certificado.</div>`;
+        if (!inCatalonia(lat, lng)) {
+          return `<div style="color:#94a3b8;">Fuera de Cataluña los registros autonómicos no son públicos: el certificado lo debe aportar el propietario (obligatorio para vender o alquilar).</div>`;
+        }
+        try {
+          const list = ceeLatestList(await fetchCeeCatalonia(rc), rc);
+          if (!list.length) return `${line("Certificado registrado", "No consta ninguno para esta finca")}<div style="font-size:0.72rem;color:#94a3b8;">Fuente: registro de certificados de Cataluña (ICAEN), datos abiertos de la Generalitat.</div>`;
+          const date = (d) => (d ? new Date(d).toLocaleDateString("es-ES") : "—");
+          const shown = list.slice(0, 12);
+          return shown.map((r) => line(
+            list.length > 1 ? ceeUnitLabel(r) : "Último certificado",
+            `Consumo ${r.qualificaci_de_consum_d || "—"} (${fmtNum(r.energia_prim_ria_no_renovable)} kWh/m²·año) · Emisiones ${r.qualificacio_d_emissions || "—"} (${fmtNum(r.emissions_de_co2)} kg CO₂/m²·año) · registrado el ${date(r.data_entrada)}${r.history.length ? ` · anteriores: ${r.history.map((h) => `${h.qualificaci_de_consum_d || "—"} (${new Date(h.data_entrada).getFullYear()})`).join(", ")}` : ""}`
+          )).join("") + (list.length > shown.length ? `<div style="color:#94a3b8;">… y ${list.length - shown.length} inmuebles más con certificado.</div>` : "")
+            + `<div style="font-size:0.72rem;color:#94a3b8;">Fuente: registro de certificados de Cataluña (ICAEN), datos abiertos de la Generalitat.</div>`;
+        } catch (_) {
+          return `<div style="color:#94a3b8;">El registro de certificados no respondía al generar el informe.</div>`;
+        }
       }
 
       async function showCertificadoEnergetico() {
@@ -5409,23 +5484,14 @@
         try {
           const rows = await fetchCeeCatalonia(rc);
           if (!document.getElementById("ceeBody")) return;
-          // Último certificado de cada inmueble (la API viene ordenada del más reciente al más antiguo)
-          const latest = new Map();
-          rows.forEach((r) => {
-            const k = r.referencia_cadastral || `${r.pis}-${r.porta}`;
-            if (!latest.has(k)) latest.set(k, { ...r, history: [] });
-            else latest.get(k).history.push(r);
-          });
-          let list = [...latest.values()];
-          const exact = rc.length === 20 ? list.filter((r) => r.referencia_cadastral === rc) : [];
-          if (exact.length) list = exact;
+          const list = ceeLatestList(rows, rc);
           if (!list.length) {
             body.innerHTML = `<p><strong>No hay ningún certificado registrado</strong> para la referencia ${esc(rc.slice(0, 14))} en el registro de Cataluña.</p>
               <p>Si el inmueble se vende o alquila, el propietario debe encargarlo a un técnico y registrarlo en el ICAEN.</p>
               <div class="tram-actions">${ministry}</div>`;
             return;
           }
-          const unitLabel = (r) => [r.escala && `esc. ${r.escala}`, r.pis && `piso ${r.pis}`, r.porta && `puerta ${r.porta}`].filter(Boolean).join(" · ") || "Edificio / vivienda";
+          const unitLabel = ceeUnitLabel;
           const date = (d) => (d ? new Date(d).toLocaleDateString("es-ES") : "—");
           body.innerHTML = `
             <p class="tram-sub">${list.length === 1 ? "Último certificado registrado" : `${list.length} inmuebles con certificado en esta finca${rc.length === 14 ? " (elige un inmueble en la lista de la ficha para ver solo el suyo)" : ""}`}. Fuente: datos abiertos de la Generalitat de Catalunya.</p>
@@ -5485,9 +5551,14 @@
       }
 
       // ---------- Informe PDF: imprime solo el informe, en blanco y negro legible ----------
-      function printReport() {
+      async function printReport(opts = {}) {
         const src = document.getElementById("reportModalContent");
         if (!src) return;
+        // Espera (máx. 12 s) a que termine la consulta del certificado energético
+        for (let i = 0; i < 60 && src.querySelector("[data-pending]"); i++) {
+          if (i === 0) showToast("Preparando el informe…");
+          await new Promise((r) => setTimeout(r, 200));
+        }
         const clone = src.cloneNode(true);
         clone.querySelectorAll("button").forEach((b) => b.remove());
         const frame = document.createElement("iframe");
@@ -5495,11 +5566,17 @@
         frame.style.cssText = "position:fixed;right:0;bottom:0;width:0;height:0;border:0;";
         document.body.appendChild(frame);
         const doc = frame.contentDocument;
-        const fileName = `Informe Viviendia ${state.rc || ""}`.trim();
+        const fileName = opts.title || `Informe Viviendia ${state.rc || ""}`.trim();
         doc.open();
         doc.write(`<!DOCTYPE html><html lang="es"><head><meta charset="utf-8"><title>${esc(fileName)}</title>
           <style>
-            @page { size: A4; margin: 14mm; }
+            @page { size: A4${opts.landscape ? " landscape" : ""}; margin: ${opts.landscape ? "10mm" : "14mm"}; }
+            table { border-collapse: collapse; width: 100%; font-size: 8.5pt; }
+            th, td { border: 1px solid #cbd5e1 !important; padding: 4px 6px !important; text-align: left; vertical-align: top; position: static !important; min-width: 0 !important; }
+            tbody th { color: #475569 !important; width: 16%; }
+            .cmp-best { background: #dcfce7 !important; font-weight: 700; }
+            .cmp-num { font-weight: 800; color: #6d28d9 !important; }
+            .cmp-scroll { overflow: visible !important; border: 0 !important; }
             body { font-family: Inter, "Segoe UI", Arial, sans-serif; color: #111827; font-size: 10.5pt; margin: 0; }
             * { background: transparent !important; color: #111827 !important; box-shadow: none !important; }
             body > div > div { border: 1px solid #cbd5e1 !important; border-radius: 6px !important; padding: 8px 10px !important; margin-bottom: 8px; break-inside: avoid; }
@@ -5517,8 +5594,13 @@
             setTimeout(() => frame.remove(), 1500);
           }
         };
-        if (doc.readyState === "complete") setTimeout(go, 150);
-        else frame.onload = go;
+        // Imprime cuando las imágenes (foto de fachada) han cargado, o a los 5 s como máximo
+        const imgs = [...doc.images];
+        const ready = Promise.race([
+          Promise.all(imgs.map((im) => (im.complete ? null : new Promise((r) => { im.onload = im.onerror = r; })))),
+          new Promise((r) => setTimeout(r, 5000))
+        ]);
+        ready.then(() => setTimeout(go, 150));
       }
 
       document.getElementById("btnNotaSimple")?.addEventListener("click", showNotaSimple);
@@ -5540,6 +5622,8 @@
         const afHtml = af && Math.abs(af.lat - (cat?.parcel?.ref?.[0] ?? state.lat)) < 0.01
           ? af.rows.map(([k, v]) => line(k, v)).join("")
           : `<div style="color:#94a3b8;">Afecciones aún no consultadas para este punto.</div>`;
+        const walk = state.walk && Math.abs(state.walk.lat - state.lat) < 1e-6 && Math.abs(state.walk.lng - state.lng) < 1e-6 ? state.walk : null;
+        const fachadaUrl = cat?.building?.hasFachada && state.rc ? `${CAT_FACHADA_URL}${encodeURIComponent(state.rc.slice(0, 14))}` : "";
         const urbHtml = af?.urban?.length
           ? af.urban.map(([k, v]) => line(k, v)).join("") + `<div style="font-size:0.72rem;color:#94a3b8;">Fuente: Mapa Urbanístico de Catalunya. Confirmar con el planeamiento vigente.</div>`
           : `<div style="color:#94a3b8;">Sin datos de planeamiento integrados para esta ubicación.</div>`;
@@ -5573,6 +5657,15 @@
             ${line("Plantas", txt("pubFloors"))}
             <div style="font-size:0.72rem;color:#94a3b8;">Fuente: Dirección General del Catastro (consulta pública, sin datos protegidos).</div>
           </div>
+          ${fachadaUrl ? `<div style="${box}" class="rep-fachada">
+            <div style="font-weight:800;color:#67e8f9;">Fachada</div>
+            <img src="${esc(fachadaUrl)}" alt="Foto de fachada del Catastro" style="max-width:100%;max-height:300px;object-fit:contain;border-radius:8px;align-self:flex-start;" onerror="this.closest('.rep-fachada').remove()" />
+            <div style="font-size:0.72rem;color:#94a3b8;">Foto de fachada: Dirección General del Catastro.</div>
+          </div>` : ""}
+          <div style="${box}">
+            <div style="font-weight:800;color:#67e8f9;">Certificado energético</div>
+            <div id="repCee" data-pending="1" style="display:flex;flex-direction:column;gap:5px;"><div style="color:#94a3b8;">Consultando el registro de certificados…</div></div>
+          </div>
           <div style="${box}">
             <div style="font-weight:800;color:#67e8f9;">Afecciones y terreno</div>
             ${afHtml}
@@ -5591,6 +5684,16 @@
             ${sameSpot(state.entorno) && state.entorno.rows.length ? state.entorno.rows.map(([k, v]) => line(k, v)).join("") : `<div style="color:#94a3b8;">Sin datos de servicios cercanos para este punto.</div>`}
             <div style="font-size:0.72rem;color:#94a3b8;">Fuente: © colaboradores de OpenStreetMap.</div>
           </div>
+          ${walk ? `<div style="${box}">
+            <div style="font-weight:800;color:#67e8f9;">Entorno y servicios a pie (600 m)</div>
+            ${line("Puntos de interés", `${fmtInt(walk.total)} en un radio de 600 m`)}
+            ${walk.cards.map(([k, v]) => line(k, v)).join("")}
+          </div>
+          <div style="${box}">
+            <div style="font-weight:800;color:#67e8f9;">Distancias clave y conectividad</div>
+            ${walk.distances.map(([k, v]) => line(k, v)).join("")}
+            <div style="font-size:0.72rem;color:#94a3b8;">Fuentes: ArcGIS (lugares) y Guía de Playas del Ministerio para la Transición Ecológica. Distancias en línea recta.</div>
+          </div>` : ""}
           <div style="background:rgba(192,132,252,0.14);border:1px solid rgba(192,132,252,0.45);border-radius:12px;padding:12px;">
             <div style="font-size:0.75rem;color:#e9d5ff;font-weight:700;">Valoración orientativa (estimación de Viviendia, no oficial)</div>
             <div style="font-size:1.4rem;font-weight:900;color:#c084fc;margin:4px 0;">${esc(estPrice)}</div>
@@ -5598,6 +5701,13 @@
           </div>
         `;
         reportModal.classList.add("open");
+        reportBox.classList.remove("wide");
+        ceeReportHtml(line).then((html) => {
+          const el = document.getElementById("repCee");
+          if (!el) return;
+          el.innerHTML = html;
+          el.removeAttribute("data-pending");
+        });
 
         document.getElementById("btnCloseReport")?.addEventListener("click", () => reportModal.classList.remove("open"));
         document.getElementById("btnPrintPdf")?.addEventListener("click", printReport);
@@ -5631,48 +5741,226 @@
         document.getElementById(id)?.addEventListener("change", recalcValuation);
       });
 
+      // ---------- Comparador de inmuebles ----------
+      const CMP_KEY = "viviendia_compare_v3";
+      const CMP_MAX = 6;
+      const cmpLoad = () => safeGet(CMP_KEY, []);
+      const cmpSave = (list) => {
+        safeSet(CMP_KEY, list);
+        renderCompare();
+        renderCompareMarkers();
+      };
+      const near = (o, lat) => o && Math.abs(o.lat - lat) < 0.01;
+      const rowVal = (rows, label) => (rows || []).find(([k]) => k === label)?.[1] ?? null;
+      const domTxt = (id) => {
+        const t = (document.getElementById(id)?.textContent || "").trim();
+        return t && t !== "—" ? t : null;
+      };
+      const numFrom = (t) => {
+        const m = String(t ?? "").replace(/\./g, "").replace(",", ".").match(/-?\d+(\.\d+)?/);
+        return m ? parseFloat(m[0]) : null;
+      };
+
+      // Foto fija del inmueble seleccionado con todo lo que ya se ha cargado en la ficha
+      function compareSnapshot() {
+        const cat = state.catastro;
+        const refLat = cat?.parcel?.ref?.[0] ?? state.lat;
+        const af = near(state.afecciones, refLat) ? state.afecciones : null;
+        const mk = near(state.market, refLat) ? state.market : null;
+        const mr = near(state.marketReport, refLat) ? state.marketReport : null;
+        const ent = near(state.entorno, refLat) ? state.entorno : null;
+        const sup = state.valSup > 0 ? state.valSup : null;
+        const unit = cat?.units?.find((u) => u.rc === state.rc);
+        return {
+          id: state.rc || `${state.lat.toFixed(5)},${state.lng.toFixed(5)}`,
+          rc: state.rc || "",
+          lat: state.lat,
+          lng: state.lng,
+          dir: state.direccion || "",
+          unit: unit && cat.units.length > 1 ? [unit.planta && `Planta ${unit.planta}`, unit.puerta && `Pta. ${unit.puerta}`].filter(Boolean).join(" · ") : "",
+          muni: [state.municipio, state.provincia && state.provincia !== state.municipio ? state.provincia : ""].filter(Boolean).join(", "),
+          clase: cat ? domTxt("pubClase") : null,
+          uso: cat ? domTxt("pubUsoSup") : null,
+          year: cat ? numFrom(domTxt("pubYear")) : null,
+          sup,
+          supParcela: cat ? numFrom(domTxt("pubSupParcela")) : null,
+          pm2: mk?.price ?? null,
+          pm2Label: mk?.label ?? "",
+          valor: mk?.price && sup ? Math.round((mk.price * sup) / 1000) * 1000 : null,
+          rent: numFrom(rowVal(mr?.rows, "Alquiler estimado")),
+          yield: numFrom(rowVal(mr?.rows, "Rentabilidad bruta")),
+          af: af ? Object.fromEntries(af.rows) : null,
+          clas: af ? rowVal(af.urban, "Clasificación") : null,
+          ent: ent ? Object.fromEntries(ent.rows) : null,
+          savedAt: Date.now()
+        };
+      }
+
+      function addToCompare() {
+        if (!state.catastro && !state.rc) {
+          showToast("Pincha primero una parcela en el mapa");
+          return;
+        }
+        const snap = compareSnapshot();
+        let list = cmpLoad();
+        const existed = list.some((x) => x.id === snap.id);
+        list = [snap, ...list.filter((x) => x.id !== snap.id)];
+        if (list.length > CMP_MAX) {
+          list = list.slice(0, CMP_MAX);
+          showToast(`Máximo ${CMP_MAX} inmuebles: se ha quitado el más antiguo`);
+        } else {
+          const pending = !snap.pm2 || !snap.af;
+          showToast(`${existed ? "Actualizado" : "Añadido"} en el comparador (${list.length})${pending ? " · algunos datos aún se estaban cargando" : ""}`);
+        }
+        cmpSave(list);
+      }
+
       function renderCompare() {
-        const list = safeGet("viviendia_compare_v2", []);
+        const list = cmpLoad();
+        const n = list.length;
+        document.querySelectorAll("[data-cmp-count]").forEach((el) => {
+          el.textContent = n;
+          el.hidden = !n;
+        });
         const box = document.getElementById("compareList");
         if (!box) return;
-        if (!list.length) {
-          box.innerHTML = `<div style="font-size:0.72rem;color:#64748b;">Aún no has guardado inmuebles.</div>`;
+        if (!n) {
+          box.innerHTML = `<div style="font-size:0.74rem;color:#94a3b8;">Aún no has guardado inmuebles. Pincha una parcela y pulsa «⚖️ Comparar» en la ficha.</div>`;
           return;
         }
         box.innerHTML = list.map((item, idx) => `
           <div class="compare-item">
-            <div>
-              <div style="font-weight:700;color:#f8fafc;">${esc(item.rc || item.dir)}</div>
-              <div style="font-size:0.68rem;color:#94a3b8;">${esc(item.sup)} m² · ${esc(item.price)}</div>
+            <div style="min-width:0;">
+              <div style="font-weight:700;color:#f8fafc;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;"><span class="cmp-num">${idx + 1}</span> ${esc(item.dir || item.rc || "Punto del mapa")}</div>
+              <div style="font-size:0.7rem;color:#94a3b8;">${item.sup ? `${esc(fmtInt(Math.round(item.sup)))} m²` : "— m²"} · ${item.valor ? esc(fmtEur(item.valor)) : "sin valor"}</div>
             </div>
-            <button type="button" class="btn-mini-pill" data-del-cmp="${idx}">✕</button>
+            <button type="button" class="btn-mini-pill" data-del-cmp="${idx}" aria-label="Quitar">✕</button>
           </div>
-        `).join("");
+        `).join("") + `<button type="button" class="btn-accent" data-open-cmp>⚖️ Ver comparación (${n})</button>`;
+      }
+
+      // Marcadores numerados en el mapa (solo en modo Data)
+      let cmpMarkers = null;
+      function renderCompareMarkers() {
+        if (cmpMarkers) mainMap.removeLayer(cmpMarkers);
+        cmpMarkers = L.layerGroup();
+        cmpLoad().forEach((item, idx) => {
+          L.marker([item.lat, item.lng], {
+            icon: L.divIcon({ className: "", html: `<div class="cmp-pin">${idx + 1}</div>`, iconSize: [26, 26], iconAnchor: [13, 13] }),
+            title: item.dir || item.rc,
+            zIndexOffset: 500
+          }).on("click", () => openCompareItem(idx)).addTo(cmpMarkers);
+        });
+        if (state.mode === "data") cmpMarkers.addTo(mainMap);
+      }
+
+      function openCompareItem(idx) {
+        const item = cmpLoad()[idx];
+        if (!item) return;
+        document.getElementById("reportModal")?.classList.remove("open");
+        if (state.mode !== "data") setAppMode("data");
+        focusDataPoint(item.lat, item.lng, 19);
+        inspectPointData(item.lat, item.lng, item.rc || "");
+      }
+
+      function showCompare() {
+        const list = cmpLoad();
+        if (!list.length) {
+          showToast("El comparador está vacío: pincha una parcela y pulsa «⚖️ Comparar»");
+          return;
+        }
+        const yes = (v) => v && !/^no\b/i.test(v);
+        // [etiqueta, valor(item) → texto, número para destacar el mejor, "max" | "min"]
+        const rows = [
+          ["Referencia catastral", (i) => i.rc ? `<span class="cmp-rc">${esc(i.rc)}</span>` : "—"],
+          ["Municipio", (i) => esc(i.muni || "—")],
+          ["Clase", (i) => esc(i.clase || "—")],
+          ["Uso", (i) => esc(i.uso || "—")],
+          ["Año de construcción", (i) => i.year ? esc(String(i.year)) : "—", (i) => i.year, "max"],
+          ["Superficie construida", (i) => i.sup ? `${esc(fmtInt(Math.round(i.sup)))} m²` : "—", (i) => i.sup, "max"],
+          ["Superficie de parcela", (i) => i.supParcela ? `${esc(fmtInt(Math.round(i.supParcela)))} m²` : "—", (i) => i.supParcela, "max"],
+          ["Precio zona (€/m²)", (i) => i.pm2 ? `${esc(fmtEur(i.pm2))}/m²${i.pm2Label ? `<small>${esc(i.pm2Label)}</small>` : ""}` : "—", (i) => i.pm2, "min"],
+          ["Valor aproximado", (i) => i.valor ? `<strong>${esc(fmtEur(i.valor))}</strong>` : "—", (i) => i.valor, "min"],
+          ["Alquiler estimado", (i) => i.rent ? `${esc(fmtEur(i.rent))}/mes` : "—", (i) => i.rent, "max"],
+          ["Rentabilidad bruta", (i) => i.yield ? `${esc(fmtDec(i.yield))} %` : "—", (i) => i.yield, "max"],
+          ["Inundable", (i) => {
+            if (!i.af) return "—";
+            const r = i.af["Inundable (ríos)"], c = i.af["Inundable (costa)"];
+            const flag = yes(r) || yes(c);
+            return `<span class="${flag ? "cmp-bad" : "cmp-ok"}">${esc([r, c].filter(Boolean).join(" · ") || "—")}</span>`;
+          }],
+          ["Radón (zona CTE)", (i) => i.af?.["Radón · zona CTE"] ? esc(i.af["Radón · zona CTE"]) : "—"],
+          ["Ruido (Lden)", (i) => i.af?.["Ruido (Lden)"] ? esc(i.af["Ruido (Lden)"]) : "—"],
+          ["Espacios protegidos", (i) => i.af?.["Espacios protegidos"] ? esc(i.af["Espacios protegidos"]) : "—"],
+          ["Clasificación urbanística", (i) => esc(i.clas || "—")],
+          ["Altitud", (i) => i.af?.Altitud ? esc(i.af.Altitud) : "—"],
+          ...POI_CATS.map((c) => [`${c.icon} ${c.label}`, (i) => i.ent?.[c.label] ? esc(i.ent[c.label]) : "—"])
+        ];
+        const bestIdx = (num, dir) => {
+          const vals = list.map((i) => num(i)).map((v) => (v > 0 ? v : null));
+          const nums = vals.filter((v) => v != null);
+          if (nums.length < 2 || Math.max(...nums) === Math.min(...nums)) return -1;
+          const target = dir === "max" ? Math.max(...nums) : Math.min(...nums);
+          return vals.indexOf(target);
+        };
+        const head = list.map((i, idx) => `
+          <th>
+            <div class="cmp-col-head">
+              <span class="cmp-num">${idx + 1}</span>
+              <div><b>${esc(i.dir || "Punto del mapa")}</b>${i.unit ? `<small>${esc(i.unit)}</small>` : ""}</div>
+            </div>
+            <div class="cmp-col-actions">
+              <button type="button" class="cmp-act" data-cmp-go="${idx}">📍 Ver ficha</button>
+              <button type="button" class="cmp-act" data-cmp-del="${idx}" aria-label="Quitar del comparador">✕</button>
+            </div>
+          </th>`).join("");
+        const body = rows.map(([label, fmt, num, dir]) => {
+          const b = num ? bestIdx(num, dir) : -1;
+          return `<tr><th scope="row">${label}</th>${list.map((i, idx) => `<td${idx === b ? ' class="cmp-best"' : ""}>${fmt(i)}</td>`).join("")}</tr>`;
+        }).join("");
+        const box = openTramiteModal(`
+          ${modalHead("⚖️ Comparador de inmuebles", `${list.length} ${list.length === 1 ? "inmueble" : "inmuebles"} · en verde, el mejor valor de cada fila`)}
+          <div class="cmp-scroll"><table class="cmp-table"><thead><tr><th class="cmp-corner"></th>${head}</tr></thead><tbody>${body}</tbody></table></div>
+          <div class="tram-note">Datos guardados en el momento de añadir cada inmueble. Para actualizarlos, abre su ficha y vuelve a pulsar «⚖️ Comparar». Valores de mercado orientativos (Ministerio de Vivienda y SERPAVI).</div>
+          <div class="tram-actions">
+            <button type="button" class="tram-btn primary" id="btnCmpPrint">⬇️ Guardar PDF</button>
+            <button type="button" class="tram-btn" id="btnCmpClear">🗑 Vaciar comparador</button>
+          </div>
+        `);
+        if (!box) return;
+        box.classList.add("wide");
+        box.querySelector("#btnCmpPrint")?.addEventListener("click", () => printReport({ landscape: true, title: "Comparador Viviendia" }));
+        box.querySelector("#btnCmpClear")?.addEventListener("click", () => {
+          cmpSave([]);
+          document.getElementById("reportModal")?.classList.remove("open");
+          showToast("Comparador vaciado");
+        });
+        box.querySelectorAll("[data-cmp-go]").forEach((b) => b.addEventListener("click", () => openCompareItem(+b.dataset.cmpGo)));
+        box.querySelectorAll("[data-cmp-del]").forEach((b) => b.addEventListener("click", () => {
+          const l = cmpLoad();
+          l.splice(+b.dataset.cmpDel, 1);
+          cmpSave(l);
+          if (l.length) showCompare();
+          else document.getElementById("reportModal")?.classList.remove("open");
+        }));
       }
 
       document.getElementById("compareList")?.addEventListener("click", (e) => {
+        if (e.target.closest("[data-open-cmp]")) return showCompare();
         const btn = e.target.closest("[data-del-cmp]");
         if (!btn) return;
-        const idx = parseInt(btn.getAttribute("data-del-cmp"), 10);
-        const list = safeGet("viviendia_compare_v2", []);
-        list.splice(idx, 1);
-        safeSet("viviendia_compare_v2", list);
-        renderCompare();
+        const list = cmpLoad();
+        list.splice(parseInt(btn.getAttribute("data-del-cmp"), 10), 1);
+        cmpSave(list);
       });
 
-      document.getElementById("btnAddCompare")?.addEventListener("click", () => {
-        const list = safeGet("viviendia_compare_v2", []);
-        const price = document.getElementById("valEstimatedTotal")?.textContent || "0 €";
-        const sup = document.getElementById("calcSup")?.value || "95";
-        list.unshift({ rc: state.rc, dir: state.direccion, sup, price });
-        safeSet("viviendia_compare_v2", list.slice(0, 8));
-        renderCompare();
-        showToast("Guardado en el comparador");
-      });
+      document.getElementById("btnAddCompare")?.addEventListener("click", addToCompare);
+      document.getElementById("btnAddCompareFicha")?.addEventListener("click", addToCompare);
+      ["btnOpenCompareDesktop", "btnOpenCompareMobile"].forEach((id) => document.getElementById(id)?.addEventListener("click", showCompare));
 
       document.getElementById("btnClearCompare")?.addEventListener("click", () => {
-        safeSet("viviendia_compare_v2", []);
-        renderCompare();
+        cmpSave([]);
+        showToast("Comparador vaciado");
       });
 
       // =====================================================================
@@ -6864,6 +7152,10 @@
       function setAppMode(nextMode, payload = {}) {
         const isData = nextMode === "data";
         state.mode = isData ? "data" : "viviendia";
+        if (cmpMarkers) {
+          if (isData) cmpMarkers.addTo(mainMap);
+          else mainMap.removeLayer(cmpMarkers);
+        }
 
         if (isData) {
           state.searchExpanded = false;
@@ -6990,6 +7282,7 @@
       placeGpsMarker(DEFAULT_GPS.lat, DEFAULT_GPS.lng, "Alella");
       recalcValuation();
       renderCompare();
+      renderCompareMarkers();
       syncDataExternalLinks();
       updateWalkEnvironmentAndDistances(DEFAULT_GPS.lat, DEFAULT_GPS.lng, DEFAULT_GPS.city);
       forceMapRefresh([DEFAULT_GPS.lat, DEFAULT_GPS.lng], 15);
