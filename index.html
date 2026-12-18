@@ -544,6 +544,38 @@
       margin-top: 2px;
     }
 
+    /* Lista de resultados del portal */
+    .portal-results { display: none; }
+    body.search-map-active:not(.mode-data) .portal-results {
+      display: flex; flex-direction: column; gap: 8px; position: fixed; z-index: 1300;
+      left: 14px; top: 70px; bottom: 76px; width: 340px; padding: 12px;
+      background: rgba(7, 13, 25, 0.96); border: 1.5px solid var(--accent-border); border-radius: 16px;
+      box-shadow: 0 10px 26px rgba(0, 0, 0, 0.6);
+    }
+    .pr-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+    .pr-ops { display: flex; gap: 4px; background: rgba(148,163,184,0.12); border-radius: 999px; padding: 3px; }
+    .pr-op, .pr-toggle { font-family: inherit; font-size: 0.8rem; font-weight: 800; border: 0; border-radius: 999px; padding: 6px 12px; cursor: pointer; background: transparent; color: #cbd5e1; }
+    .pr-op.active { background: var(--accent); color: #052e16; }
+    .pr-toggle { border: 1px solid rgba(148,163,184,0.35); font-weight: 700; font-size: 0.74rem; }
+    .pr-search { display: flex; gap: 6px; }
+    .pr-search input { flex: 1; min-width: 0; }
+    .portal-results.collapsed .pr-search { display: none; }
+    .pr-count { font-size: 0.82rem; color: #e2e8f0; font-weight: 700; }
+    .pr-count small { display: block; color: #94a3b8; font-weight: 500; font-size: 0.72rem; }
+    .pr-list { overflow-y: auto; display: flex; flex-direction: column; gap: 8px; min-height: 0; }
+    .pr-card { display: grid; grid-template-columns: 84px 1fr; gap: 10px; background: #0f172a; border: 1px solid rgba(148,163,184,0.2); border-radius: 12px; padding: 8px; cursor: pointer; text-align: left; color: #e2e8f0; font-family: inherit; }
+    .pr-card:hover, .pr-card.hl { border-color: var(--accent); }
+    .pr-card img { width: 84px; height: 64px; object-fit: cover; border-radius: 8px; background: #1e293b; }
+    .pr-card b { display: block; color: var(--accent); font-size: 0.95rem; }
+    .pr-card span { display: block; font-size: 0.76rem; color: #cbd5e1; line-height: 1.35; }
+    .pr-card .pr-demo { display: inline-block; font-size: 0.64rem; font-weight: 800; color: #fde68a; border: 1px solid rgba(245,158,11,0.6); border-radius: 6px; padding: 0 5px; margin-left: 4px; }
+    .pr-empty { font-size: 0.8rem; color: #94a3b8; line-height: 1.5; padding: 8px 2px; }
+    @media (max-width: 768px) {
+      body.search-map-active:not(.mode-data) .portal-results { left: 8px; right: 8px; width: auto; top: auto; bottom: 66px; max-height: 42vh; }
+      body.search-map-active:not(.mode-data) .portal-results.collapsed { max-height: none; }
+    }
+    .portal-results.collapsed .pr-list { display: none; }
+
     .price-pin {
       background: linear-gradient(180deg, rgba(12, 22, 39, 0.98), rgba(7, 13, 25, 0.98));
       border: 1.5px solid #4ade80;
@@ -2158,8 +2190,7 @@
           type="text"
           id="inpPortalQuery"
           class="location-input-field"
-          value="Avinguda Gaietana, 50, Alella"
-          placeholder="Calle, municipio o zona..."
+          placeholder="Calle, municipio o zona (ej. Alella)"
         />
         <button
           type="button"
@@ -2178,6 +2209,22 @@
       <button type="button" id="btnOpenCreateModal" class="btn-outline-publish">Publica tu anuncio</button>
     </div>
   </div>
+
+  <aside id="portalResults" class="portal-results" aria-label="Resultados de la búsqueda">
+    <div class="pr-head">
+      <div class="pr-ops" role="tablist" aria-label="Operación">
+        <button type="button" class="pr-op active" data-pr-op="comprar">Comprar</button>
+        <button type="button" class="pr-op" data-pr-op="alquilar">Alquilar</button>
+      </div>
+      <button type="button" class="pr-toggle" id="btnPrToggle" aria-expanded="true">Ocultar lista</button>
+    </div>
+    <form class="pr-search" id="prSearchForm">
+      <input type="search" id="prQuery" class="p-input" placeholder="Buscar otra zona (ej. Córdoba)" aria-label="Buscar zona" />
+      <button type="submit" class="btn-accent">Buscar</button>
+    </form>
+    <div class="pr-count" id="prCount">—</div>
+    <div class="pr-list" id="prList"></div>
+  </aside>
 
   <!-- =======================================================================
        6. BARRA INFERIOR MINIMALISTA EN VERDE NEÓN SOBRE FONDO OSCURO
@@ -2450,17 +2497,6 @@
           </div>
           <div class="afecciones-list" id="marketList">
             <div class="afeccion-row muted">Pincha en el mapa para ver el precio medio de la zona.</div>
-          </div>
-        </div>
-
-        <div class="data-extra-block" id="entornoBlock">
-          <div class="data-extra-heading">
-            <span>Servicios cercanos</span>
-            <label class="entorno-toggle"><input type="checkbox" id="chkShowPois" checked /> en el mapa</label>
-            <span class="mini-pill-tag" id="entornoBadge">—</span>
-          </div>
-          <div class="afecciones-list" id="entornoList">
-            <div class="afeccion-row muted">Pincha en el mapa para ver colegios, transporte, salud y comercios cercanos.</div>
           </div>
         </div>
 
@@ -3359,7 +3395,7 @@
       const portalState = {
         op: "comprar",
         type: "all",
-        query: DEFAULT_ADDR_TEXT
+        query: ""
       };
 
       SEED_LISTINGS.forEach((item) => { item.demo = true; });
@@ -3432,6 +3468,29 @@
         });
       }
 
+      function renderPortalResults(items) {
+        const count = document.getElementById("prCount");
+        const list = document.getElementById("prList");
+        if (!count || !list) return;
+        document.querySelectorAll("[data-pr-op]").forEach((b) => b.classList.toggle("active", b.dataset.prOp === portalState.op));
+        const opTxt = portalState.op === "alquilar" ? "en alquiler" : "en venta";
+        const typeTxt = portalState.type && portalState.type !== "all" ? ` · ${portalState.type}` : "";
+        count.innerHTML = `${items.length} ${items.length === 1 ? "anuncio" : "anuncios"} ${opTxt}${esc(typeTxt)}<small>En la zona visible del mapa${portalState.query ? ` · búsqueda: ${esc(portalState.query)}` : ""}</small>`;
+        if (!items.length) {
+          list.innerHTML = `<div class="pr-empty">Sin resultados en esta zona. Aleja el mapa, cambia entre comprar y alquilar o elige otro tipo de inmueble.</div>`;
+          return;
+        }
+        list.innerHTML = items.slice(0, 100).map((it) => `
+          <button type="button" class="pr-card" data-pr-id="${esc(it.id)}">
+            ${it.photos?.[0] ? `<img src="${esc(typeof it.photos[0] === "string" ? it.photos[0] : it.photos[0].url || "")}" alt="" loading="lazy" />` : `<img alt="" />`}
+            <div>
+              <b>${esc(formatPrice(it))}${it.demo ? `<em class="pr-demo">Ejemplo</em>` : ""}</b>
+              <span>${esc(it.title || it.type || "")}</span>
+              <span>${esc([it.area ? `${fmtInt(it.area)} m²` : "", it.rooms ? `${it.rooms} hab.` : "", it.zone || it.city || ""].filter(Boolean).join(" · "))}</span>
+            </div>
+          </button>`).join("");
+      }
+
       function renderMapPropertyPins() {
         listingsLayerGroup.clearLayers();
         if (state.mode !== "viviendia" || !state.searchExpanded) {
@@ -3439,6 +3498,7 @@
         }
 
         const items = getFilteredListings();
+        renderPortalResults(items);
         items.forEach((item) => {
           const isSeen = seenIds.has(item.id);
           const icon = L.divIcon({
@@ -4286,28 +4346,57 @@
       async function executePortalSearch() {
         const q = (document.getElementById("inpPortalQuery")?.value || "").trim();
         portalState.query = q;
+        const prq = document.getElementById("prQuery");
+        if (prq) prq.value = q;
         portalState.type = document.getElementById("selPropType")?.value || "all";
 
-        if (q && q !== DEFAULT_ADDR_TEXT) {
+        // La URL de una parcela de Data (#data=...) no tiene sentido en el portal
+        if (location.hash) history.replaceState(null, "", location.pathname + location.search);
+        let found = !q;
+        if (q) {
           try {
             const res = await fetch(`https://nominatim.openstreetmap.org/search?format=jsonv2&countrycodes=es&limit=1&q=${encodeURIComponent(q)}`);
             if (res.ok) {
               const items = await res.json();
               if (items?.length) {
+                found = true;
                 const lat = parseFloat(items[0].lat);
                 const lng = parseFloat(items[0].lon);
-                state.lat = lat;
-                state.lng = lng;
-                mainMap.setView([lat, lng], 15, { animate: false });
+                const bb = items[0].boundingbox?.map(Number);
+                // Municipio o zona: se encuadra entero; calle o punto: zoom de barrio
+                if (bb && Math.abs(bb[1] - bb[0]) > 0.01) mainMap.fitBounds([[bb[0], bb[2]], [bb[1], bb[3]]], { animate: false, paddingTopLeft: window.innerWidth > 768 ? [360, 20] : [10, 10], paddingBottomRight: window.innerWidth > 768 ? [20, 20] : [10, Math.round(window.innerHeight * 0.42)] });
+                else mainMap.setView([lat, lng], 15, { animate: false });
               }
             }
           } catch (_) {}
         }
 
         setSearchMapMode(true);
+        if (!found) showToast(`No se encontró «${q}». Se muestran los anuncios de la zona visible.`);
       }
 
       document.getElementById("btnRunPortalSearch")?.addEventListener("click", executePortalSearch);
+      document.getElementById("prSearchForm")?.addEventListener("submit", (e) => {
+        e.preventDefault();
+        const main = document.getElementById("inpPortalQuery");
+        if (main) main.value = document.getElementById("prQuery").value;
+        executePortalSearch();
+      });
+      document.querySelectorAll("[data-pr-op]").forEach((b) => b.addEventListener("click", () => {
+        portalState.op = b.dataset.prOp;
+        document.querySelectorAll("#opTabs .seg-op-btn").forEach((t) => t.classList.toggle("active", t.getAttribute("data-op") === portalState.op));
+        renderMapPropertyPins();
+      }));
+      document.getElementById("prList")?.addEventListener("click", (e) => {
+        const card = e.target.closest("[data-pr-id]");
+        if (card) openListingDetail(card.dataset.prId);
+      });
+      document.getElementById("btnPrToggle")?.addEventListener("click", (e) => {
+        const box = document.getElementById("portalResults");
+        const collapsed = box.classList.toggle("collapsed");
+        e.currentTarget.textContent = collapsed ? "Ver lista" : "Ocultar lista";
+        e.currentTarget.setAttribute("aria-expanded", String(!collapsed));
+      });
       document.getElementById("inpPortalQuery")?.addEventListener("keydown", (e) => {
         if (e.key === "Enter") executePortalSearch();
       });
@@ -4385,6 +4474,8 @@
 
       function formatWalkDist(meters) {
         if (!Number.isFinite(meters) || meters < 0) return "—";
+        // Por debajo de 25 m la posición del punto de interés no es precisa: mismo edificio o contiguo
+        if (meters < 25) return "< 25 m (mismo edificio o contiguo)";
         const walkMins = Math.max(1, Math.round((meters * 1.2) / 80));
         if (meters < 1000) {
           return `${meters} m (~${walkMins} min)`;
@@ -4394,14 +4485,18 @@
 
       let walkQuerySeq = 0;
 
+      const WALK_RADIUS = 600;
+      const WALK_CAP = 12;
+      const WALK_CARDS = [["🚌", "Transporte"], ["🎓", "Educación"], ["🏥", "Salud / Farmacia"], ["🛒", "Supermercados"], ["🍽️", "Restauración"], ["🌳", "Parques"]];
       async function searchArcgisCategory(categoryName, lat, lng, maxLocations, searchExtentMeters, signal) {
         const dLat = searchExtentMeters / 111320;
         const dLng = searchExtentMeters / (111320 * Math.max(0.2, Math.cos((lat * Math.PI) / 180)));
         const extent = `${(lng - dLng).toFixed(5)},${(lat - dLat).toFixed(5)},${(lng + dLng).toFixed(5)},${(lat + dLat).toFixed(5)}`;
         const url = `https://geocode.arcgis.com/arcgis/rest/services/World/GeocodeServer/findAddressCandidates?f=json&category=${encodeURIComponent(categoryName)}&location=${lng.toFixed(5)},${lat.toFixed(5)}&searchExtent=${extent}&maxLocations=${maxLocations}`;
         const res = await fetch(url, { signal });
-        if (!res.ok) return [];
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
         const data = await res.json();
+        if (data.error) throw new Error(data.error.message || "ArcGIS");
         const cands = Array.isArray(data.candidates) ? data.candidates : [];
         return cands
           .map((c) => {
@@ -4422,7 +4517,10 @@
         const walkGrid = document.getElementById("pubWalkGrid");
         const distList = document.getElementById("pubKeyDistances");
 
-        Object.values(buckets).forEach((arr) => arr.sort((a, b) => a.dist - b.dist));
+        const failed = buckets.failed || new Set();
+        ["transport", "education", "health", "shops", "food", "parks"].forEach((k) => buckets[k].sort((a, b) => a.dist - b.dist));
+        const cnt = (k) => (failed.has(k) ? "?" : buckets[k].length >= WALK_CAP ? `${WALK_CAP}+` : String(buckets[k].length));
+        const near1 = (k, none) => (failed.has(k) ? "No disponible ahora mismo" : buckets[k][0] ? `${buckets[k][0].name} · ${formatWalkDist(buckets[k][0].dist)}` : none);
 
         const totalServices =
           buckets.transport.length +
@@ -4432,63 +4530,22 @@
           buckets.food.length +
           buckets.parks.length;
 
-        if (walkBadge) walkBadge.textContent = totalServices > 0 ? `${totalServices} servicios` : "Radio 600 m";
 
         const cardsData = [
-          {
-            icon: "🚌",
-            title: "Transporte",
-            count: buckets.transport.length,
-            nearest: buckets.transport[0]
-              ? `${buckets.transport[0].name} · ${formatWalkDist(buckets.transport[0].dist)}`
-              : "Sin paradas a <600 m"
-          },
-          {
-            icon: "🎓",
-            title: "Educación",
-            count: buckets.education.length,
-            nearest: buckets.education[0]
-              ? `${buckets.education[0].name} · ${formatWalkDist(buckets.education[0].dist)}`
-              : "Sin centros a <600 m"
-          },
-          {
-            icon: "🏥",
-            title: "Salud / Farmacia",
-            count: buckets.health.length,
-            nearest: buckets.health[0]
-              ? `${buckets.health[0].name} · ${formatWalkDist(buckets.health[0].dist)}`
-              : "Sin centros a <600 m"
-          },
-          {
-            icon: "🛒",
-            title: "Supermercados",
-            count: buckets.shops.length,
-            nearest: buckets.shops[0]
-              ? `${buckets.shops[0].name} · ${formatWalkDist(buckets.shops[0].dist)}`
-              : "Sin tiendas a <600 m"
-          },
-          {
-            icon: "🍽️",
-            title: "Restauración",
-            count: buckets.food.length,
-            nearest: buckets.food[0]
-              ? `${buckets.food[0].name} · ${formatWalkDist(buckets.food[0].dist)}`
-              : "Sin locales a <600 m"
-          },
-          {
-            icon: "🌳",
-            title: "Parques / Deporte",
-            count: buckets.parks.length,
-            nearest: buckets.parks[0]
-              ? `${buckets.parks[0].name} · ${formatWalkDist(buckets.parks[0].dist)}`
-              : "Sin parques a <600 m"
-          }
+          { icon: "🚌", title: "Transporte", count: cnt("transport"), nearest: near1("transport", "Sin paradas ni estaciones registradas a <600 m") },
+          { icon: "🎓", title: "Educación", count: cnt("education"), nearest: near1("education", "Sin centros registrados a <600 m") },
+          { icon: "🏥", title: "Salud / Farmacia", count: cnt("health"), nearest: near1("health", "Sin centros registrados a <600 m") },
+          { icon: "🛒", title: "Supermercados", count: cnt("shops"), nearest: near1("shops", "Sin supermercados registrados a <600 m") },
+          { icon: "🍽️", title: "Restauración", count: cnt("food"), nearest: near1("food", "Sin locales registrados a <600 m") },
+          { icon: "🌳", title: "Parques", count: cnt("parks"), nearest: near1("parks", "Sin parques registrados a <600 m") }
         ];
+        const allFailed = failed.size === 6;
+        if (walkBadge) walkBadge.textContent = allFailed ? "No disponible" : totalServices > 0 ? `${totalServices}${totalServices >= WALK_CAP ? "+" : ""} lugares` : "Radio 600 m";
 
         if (walkSummary) {
-          walkSummary.textContent = totalServices > 0
-            ? `Detectados ${totalServices} puntos de interés en un radio de 600 m alrededor del inmueble.`
-            : "Entorno residencial tranquilo con baja densidad comercial en un radio de 600 m.";
+          walkSummary.textContent = allFailed
+            ? "El servicio de lugares (ArcGIS) no responde ahora mismo: no se puede calcular el entorno."
+            : `Orientativo: lugares registrados en ArcGIS a menos de 600 m (máx. ${WALK_CAP} por categoría, «${WALK_CAP}+» indica que hay más). Distancias en línea recta.`;
         }
 
         if (walkGrid) {
@@ -4506,21 +4563,21 @@
         const distanceRows = [
           {
             label: `🏛️ ${nearestTownhall ? nearestTownhall.name : `Centro de ${cityName || "la localidad"}`}`,
-            val: nearestTownhall ? formatWalkDist(nearestTownhall.dist) : "Casco urbano"
+            val: nearestTownhall ? formatWalkDist(nearestTownhall.dist) : "No encontrado a menos de 5 km"
           },
           {
             label: `🚆 ${nearestRail ? nearestRail.name : "Estación de tren / Cercanías"}`,
-            val: nearestRail ? formatWalkDist(nearestRail.dist) : "> 3,0 km"
+            val: nearestRail ? formatWalkDist(nearestRail.dist) : "> 3,5 km"
           },
-          {
+          nearestCoast?.none ? null : {
             label: `🏖️ ${nearestCoast?.name || "Playa más cercana"}`,
-            val: !nearestCoast || nearestCoast.pending ? "Buscando..." : nearestCoast.error ? "No disponible" : nearestCoast.none ? `> ${BEACH_MAX_KM} km` : formatWalkDist(nearestCoast.dist)
+            val: !nearestCoast || nearestCoast.pending ? "Buscando..." : nearestCoast.error ? "No disponible" : formatWalkDist(nearestCoast.dist)
           },
           {
             label: `🛣️ ${nearestMainRoad ? nearestMainRoad.name : "Acceso a vía principal"}`,
-            val: nearestMainRoad ? formatWalkDist(nearestMainRoad.dist) : "Enlace local"
+            val: nearestMainRoad ? (nearestMainRoad.dist < 1000 ? `${Math.round(nearestMainRoad.dist)} m` : `${(nearestMainRoad.dist / 1000).toFixed(1).replace(".", ",")} km`) : "Sin enlace a menos de 5 km"
           }
-        ];
+        ].filter(Boolean);
 
         state.walk = {
           lat: state.lat,
@@ -4587,7 +4644,7 @@
         if (walkSummary) walkSummary.textContent = "Analizando transporte, colegios, salud y comercio en un radio de 600 m...";
 
         const ctrl = new AbortController();
-        const hardTimeout = setTimeout(() => ctrl.abort(), 4500);
+        const hardTimeout = setTimeout(() => ctrl.abort(), 9000);
 
         const buckets = {
           transport: [],
@@ -4606,8 +4663,10 @@
           () => ({ error: true })
         );
 
+        const failed = new Set();
+        const q = (cats, max, radius) => searchArcgisCategory(cats, lat, lng, max, radius, ctrl.signal).catch(() => null);
         try {
-          const [
+          let [
             busList,
             trainList,
             schoolList,
@@ -4618,35 +4677,37 @@
             townhallList,
             highwayList
           ] = await Promise.all([
-            searchArcgisCategory("Bus Station,Bus Stop,Subway Station", lat, lng, 12, 650, ctrl.signal).catch(() => []),
-            searchArcgisCategory("Train Station,Metro Station", lat, lng, 4, 3500, ctrl.signal).catch(() => []),
-            searchArcgisCategory("School,College,University", lat, lng, 12, 700, ctrl.signal).catch(() => []),
-            searchArcgisCategory("Hospital,Medical Clinic,Pharmacy", lat, lng, 12, 700, ctrl.signal).catch(() => []),
-            searchArcgisCategory("Supermarket,Grocery,Bakery", lat, lng, 12, 650, ctrl.signal).catch(() => []),
-            searchArcgisCategory("Restaurant,Coffee Shop,Bar or Pub", lat, lng, 15, 650, ctrl.signal).catch(() => []),
-            searchArcgisCategory("Park,Sports Center,Garden", lat, lng, 12, 700, ctrl.signal).catch(() => []),
-            searchArcgisCategory("City Hall,Government Office", lat, lng, 3, 3500, ctrl.signal).catch(() => []),
-            searchArcgisCategory("Highway Exit,Bridge,Tunnel", lat, lng, 3, 2500, ctrl.signal).catch(() => [])
+            // Categorías válidas del geocodificador de ArcGIS (una categoría no válida anula toda la consulta)
+            q("Bus Station,Metro Station,Light Rail Station,Train Station", WALK_CAP, WALK_RADIUS),
+            q("Train Station,Metro Station", 4, 3500),
+            q("School,College,University", WALK_CAP, WALK_RADIUS),
+            q("Hospital,Medical Clinic,Pharmacy", WALK_CAP, WALK_RADIUS),
+            q("Supermarket,Grocery", WALK_CAP, WALK_RADIUS),
+            q("Restaurant,Coffee Shop,Bar or Pub", WALK_CAP, WALK_RADIUS),
+            q("Park,Garden", WALK_CAP, WALK_RADIUS),
+            q("City Hall", 3, 5000),
+            q("Highway Exit", 3, 5000)
           ]);
-
-          buckets.transport = busList.map((x) => ({ dist: x.dist, name: x.name || "Parada de transporte" }));
-          if (trainList[0]) {
-            nearestRail = { dist: trainList[0].dist, name: trainList[0].name || "Estación de tren / Cercanías" };
-            if (trainList[0].dist <= 750) {
-              buckets.transport.push(nearestRail);
-            }
-          }
-          buckets.education = schoolList.map((x) => ({ dist: x.dist, name: x.name || "Centro educativo" }));
-          buckets.health = healthList.map((x) => ({ dist: x.dist, name: x.name || "Salud / Farmacia" }));
-          buckets.shops = shopList.map((x) => ({ dist: x.dist, name: x.name || "Supermercado / Comercio" }));
-          buckets.food = foodList.map((x) => ({ dist: x.dist, name: x.name || "Restauración" }));
-          buckets.parks = parkList.map((x) => ({ dist: x.dist, name: x.name || "Parque / Zona verde" }));
+          const ok = (l) => l || [];
+          const pick = (l, def) => ok(l).map((x) => ({ dist: x.dist, name: x.name || def }));
+          buckets.transport = pick(busList, "Parada de transporte");
+          if (trainList?.[0]) nearestRail = { dist: trainList[0].dist, name: trainList[0].name || "Estación de tren / metro" };
+          buckets.education = pick(schoolList, "Centro educativo");
+          buckets.health = pick(healthList, "Salud / Farmacia");
+          buckets.shops = pick(shopList, "Supermercado");
+          buckets.food = pick(foodList, "Restauración");
+          buckets.parks = pick(parkList, "Parque");
+          ["transport", "education", "health", "shops", "food", "parks"].forEach((k, i) => {
+            if ([busList, schoolList, healthList, shopList, foodList, parkList][i] === null) failed.add(k);
+          });
+          townhallList = ok(townhallList);
+          highwayList = ok(highwayList);
 
           if (townhallList[0]) {
             nearestTownhall = { dist: townhallList[0].dist, name: townhallList[0].name || `Centro / Ayuntamiento (${cityName || "local"})` };
           }
           if (highwayList[0]) {
-            nearestMainRoad = { dist: highwayList[0].dist, name: `Enlace ${highwayList[0].name || "vía principal"}` };
+            nearestMainRoad = { dist: highwayList[0].dist, name: `Enlace ${highwayList[0].name || "vía principal"}`, road: true };
           }
         } catch (_) {
         } finally {
@@ -4654,6 +4715,7 @@
         }
 
         if (reqId !== walkQuerySeq) return;
+        buckets.failed = failed;
         renderWalkAndDistancesCards(buckets, nearestTownhall, nearestRail, nearestCoast, nearestMainRoad, cityName);
         nearestCoast = await beachPromise;
         if (reqId !== walkQuerySeq) return;
@@ -5250,7 +5312,6 @@
             } else {
               loadAfecciones(afPoint[0], afPoint[1]);
               loadMarket(afPoint[0], afPoint[1]);
-              loadEntorno(afPoint[0], afPoint[1]);
               updateWalkEnvironmentAndDistances(lat, lng, state.municipio);
             }
           }
@@ -5806,11 +5867,6 @@
             ${sameSpot(state.marketReport) && state.marketReport.rows.length ? state.marketReport.rows.map(([k, v]) => line(k, v)).join("") : `<div style="color:#94a3b8;">Sin datos de mercado para este punto.</div>`}
             <div style="font-size:0.72rem;color:#94a3b8;">Fuentes: Ministerio de Vivienda (valor tasado y SERPAVI). Valores orientativos.</div>
           </div>
-          <div style="${box}">
-            <div style="font-weight:800;color:#67e8f9;">Servicios cercanos</div>
-            ${sameSpot(state.entorno) && state.entorno.rows.length ? state.entorno.rows.map(([k, v]) => line(k, v)).join("") : `<div style="color:#94a3b8;">Sin datos de servicios cercanos para este punto.</div>`}
-            <div style="font-size:0.72rem;color:#94a3b8;">Fuente: © colaboradores de OpenStreetMap.</div>
-          </div>
           ${walk ? `<div style="${box}">
             <div style="font-weight:800;color:#67e8f9;">Entorno y servicios a pie (600 m)</div>
             ${line("Puntos de interés", `${fmtInt(walk.total)} en un radio de 600 m`)}
@@ -5919,7 +5975,7 @@
         const af = near(state.afecciones, refLat) ? state.afecciones : null;
         const mk = near(state.market, refLat) ? state.market : null;
         const mr = near(state.marketReport, refLat) ? state.marketReport : null;
-        const ent = near(state.entorno, refLat) ? state.entorno : null;
+        const ent = state.walk && Math.abs(state.walk.lat - state.lat) < 1e-6 ? Object.fromEntries(state.walk.cards) : null;
         const sup = state.valSup > 0 ? state.valSup : null;
         const unit = cat?.units?.find((u) => u.rc === state.rc);
         return {
@@ -5942,7 +5998,7 @@
           yield: numFrom(rowVal(mr?.rows, "Rentabilidad bruta")),
           af: af ? Object.fromEntries(af.rows) : null,
           clas: af ? rowVal(af.urban, "Clasificación") : null,
-          ent: ent ? Object.fromEntries(ent.rows) : null,
+          ent,
           savedAt: Date.now()
         };
       }
@@ -6067,7 +6123,7 @@
           ["Espacios protegidos", (i) => i.af?.["Espacios protegidos"] ? esc(i.af["Espacios protegidos"]) : "—"],
           ["Clasificación urbanística", (i) => esc(i.clas || "—")],
           ["Altitud", (i) => i.af?.Altitud ? esc(i.af.Altitud) : "—"],
-          ...POI_CATS.map((c) => [`${c.icon} ${c.label}`, (i) => i.ent?.[c.label] ? esc(i.ent[c.label]) : "—"])
+          ...WALK_CARDS.map(([icon, title]) => [`${icon} ${title} (600 m)`, (i) => i.ent?.[`${icon} ${title}`] ? esc(i.ent[`${icon} ${title}`]) : "—"])
         ];
         const bestIdx = (num, dir) => {
           const vals = list.map((i) => num(i)).map((v) => (v > 0 ? v : null));
