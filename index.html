@@ -4423,8 +4423,8 @@
             val: nearestRail ? formatWalkDist(nearestRail.dist) : "> 3,0 km"
           },
           {
-            label: `🏖️ ${nearestCoast ? nearestCoast.name : "Costa / Playa más cercana"}`,
-            val: nearestCoast ? formatWalkDist(nearestCoast.dist) : "> 4,5 km"
+            label: `🏖️ ${nearestCoast?.name || "Playa más cercana"}`,
+            val: !nearestCoast || nearestCoast.pending ? "Buscando..." : nearestCoast.error ? "No disponible" : nearestCoast.none ? `> ${BEACH_RADIUS / 1000} km` : formatWalkDist(nearestCoast.dist)
           },
           {
             label: `🛣️ ${nearestMainRoad ? nearestMainRoad.name : "Acceso a vía principal"}`,
@@ -4440,6 +4440,51 @@
             </div>
           `).join("");
         }
+      }
+
+      // Playa más cercana: playas reales de OpenStreetMap (natural=beach), distancia al borde de la playa.
+      // (Antes se usaba la categoría "Beach" del geocodificador de ArcGIS, que devolvía comercios y calles
+      // con "playa" en el nombre y distancias que no correspondían a ninguna playa.)
+      const BEACH_RADIUS = 8000;
+      async function nearestBeachOsm(lat, lng) {
+        const q = `[out:json][timeout:20];(way(around:${BEACH_RADIUS},${lat.toFixed(5)},${lng.toFixed(5)})[natural=beach];relation(around:${BEACH_RADIUS},${lat.toFixed(5)},${lng.toFixed(5)})[natural=beach];);out geom qt 80;`;
+        const urls = ["https://overpass-api.de/api/interpreter", "https://overpass.kumi.systems/api/interpreter"];
+        let data = null;
+        let lastErr = null;
+        for (const base of urls) {
+          try {
+            const r = await fetchTextWithTimeout(`${base}?data=${encodeURIComponent(q)}`, 20000);
+            if (!r.ok) throw new Error(`HTTP ${r.status}`);
+            data = JSON.parse(r.text);
+            break;
+          } catch (err) {
+            lastErr = err;
+          }
+        }
+        if (!data) throw lastErr || new Error("Overpass no disponible");
+        // Distancia de un punto a un segmento en proyección local (metros)
+        const kx = 111320 * Math.cos((lat * Math.PI) / 180);
+        const ky = 110540;
+        const segDist = (a, b) => {
+          const ax = (a.lon - lng) * kx, ay = (a.lat - lat) * ky, bx = (b.lon - lng) * kx, by = (b.lat - lat) * ky;
+          const dx = bx - ax, dy = by - ay;
+          const len2 = dx * dx + dy * dy;
+          const t = len2 ? Math.max(0, Math.min(1, -(ax * dx + ay * dy) / len2)) : 0;
+          return Math.hypot(ax + t * dx, ay + t * dy);
+        };
+        let best = null;
+        (data.elements || []).forEach((e) => {
+          const lines = e.type === "way" ? [e.geometry || []] : (e.members || []).map((m) => m.geometry || []);
+          let d = Infinity;
+          lines.forEach((pts) => {
+            for (let i = 0; i < pts.length; i++) d = Math.min(d, segDist(pts[i], pts[Math.min(i + 1, pts.length - 1)]));
+          });
+          if (!Number.isFinite(d)) return;
+          const name = e.tags?.name || e.tags?.["name:es"] || "";
+          // A igual distancia (±150 m), mejor una playa con nombre
+          if (!best || d < best.dist - 150 || (d < best.dist + 150 && name && !best.name)) best = { dist: Math.round(d), name };
+        });
+        return best;
       }
 
       async function updateWalkEnvironmentAndDistances(lat, lng, cityName) {
@@ -4463,8 +4508,12 @@
         };
         let nearestRail = null;
         let nearestTownhall = null;
-        let nearestCoast = null;
+        let nearestCoast = { pending: true };
         let nearestMainRoad = null;
+        const beachPromise = nearestBeachOsm(lat, lng).then(
+          (b) => (b ? { dist: b.dist, name: b.name ? `Playa: ${b.name}` : "Playa más cercana" } : { none: true }),
+          () => ({ error: true })
+        );
 
         try {
           const [
@@ -4476,7 +4525,6 @@
             foodList,
             parkList,
             townhallList,
-            beachList,
             highwayList
           ] = await Promise.all([
             searchArcgisCategory("Bus Station,Bus Stop,Subway Station", lat, lng, 12, 650, ctrl.signal).catch(() => []),
@@ -4487,7 +4535,6 @@
             searchArcgisCategory("Restaurant,Coffee Shop,Bar or Pub", lat, lng, 15, 650, ctrl.signal).catch(() => []),
             searchArcgisCategory("Park,Sports Center,Garden", lat, lng, 12, 700, ctrl.signal).catch(() => []),
             searchArcgisCategory("City Hall,Government Office", lat, lng, 3, 3500, ctrl.signal).catch(() => []),
-            searchArcgisCategory("Beach,Marina", lat, lng, 3, 5000, ctrl.signal).catch(() => []),
             searchArcgisCategory("Highway Exit,Bridge,Tunnel", lat, lng, 3, 2500, ctrl.signal).catch(() => [])
           ]);
 
@@ -4507,9 +4554,6 @@
           if (townhallList[0]) {
             nearestTownhall = { dist: townhallList[0].dist, name: townhallList[0].name || `Centro / Ayuntamiento (${cityName || "local"})` };
           }
-          if (beachList[0]) {
-            nearestCoast = { dist: beachList[0].dist, name: beachList[0].name || "Costa / Playa más cercana" };
-          }
           if (highwayList[0]) {
             nearestMainRoad = { dist: highwayList[0].dist, name: `Enlace ${highwayList[0].name || "vía principal"}` };
           }
@@ -4518,6 +4562,9 @@
           clearTimeout(hardTimeout);
         }
 
+        if (reqId !== walkQuerySeq) return;
+        renderWalkAndDistancesCards(buckets, nearestTownhall, nearestRail, nearestCoast, nearestMainRoad, cityName);
+        nearestCoast = await beachPromise;
         if (reqId !== walkQuerySeq) return;
         renderWalkAndDistancesCards(buckets, nearestTownhall, nearestRail, nearestCoast, nearestMainRoad, cityName);
       }
