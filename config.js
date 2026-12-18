@@ -1,0 +1,22 @@
+// =====================================================================
+// Configuración pública de Viviendia
+// ---------------------------------------------------------------------
+// Rellena supabaseUrl y supabaseAnonKey con los datos de tu proyecto:
+//   Supabase → Project Settings → API (o "Connect")
+//     · Project URL              → supabaseUrl
+//     · anon / publishable key   → supabaseAnonKey
+//
+// La clave "anon" (o "publishable") está pensada para ir en el navegador:
+// la seguridad la ponen las políticas de supabase/schema.sql.
+// ⚠️ NUNCA pongas aquí la clave "service_role" (o "secret").
+//
+// Si se dejan vacíos, la web funciona en modo demo: los anuncios se
+// guardan solo en este navegador.
+// =====================================================================
+window.VIVIENDIA_CONFIG = {
+  supabaseUrl: "",
+  supabaseAnonKey: "",
+
+  // Mostrar los anuncios de ejemplo de Alella (marcados como "Ejemplo")
+  showDemoListings: true
+};

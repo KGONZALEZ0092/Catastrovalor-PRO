@@ -17,6 +17,10 @@
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="" />
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
 
+  <!-- Configuración (Supabase) y cliente de Supabase -->
+  <script src="./config.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.1/dist/umd/supabase.js"></script>
+
   <style>
     :root {
       --bg-app: #070d19;
@@ -1713,6 +1717,20 @@
       box-shadow: 0 20px 60px rgba(0, 0, 0, 0.85);
     }
 
+    .demo-badge {
+      display: inline-block;
+      margin-left: 4px;
+      padding: 1px 6px;
+      border-radius: 999px;
+      font-size: 0.62rem;
+      font-weight: 800;
+      letter-spacing: 0.04em;
+      color: #fde68a;
+      background: rgba(245, 158, 11, 0.18);
+      border: 1px solid rgba(251, 191, 36, 0.45);
+      vertical-align: middle;
+    }
+
     #toast {
       position: fixed;
       top: 66px;
@@ -2170,6 +2188,10 @@
     <div class="modal-box" id="reportModalContent"></div>
   </div>
 
+  <div class="modal-backdrop" id="loginModal" role="dialog" aria-modal="true" aria-label="Iniciar sesión">
+    <div class="modal-box" id="loginModalContent" style="max-width:420px;"></div>
+  </div>
+
   <div class="modal-backdrop" id="favoritesModal" role="dialog" aria-modal="true">
     <div class="modal-box" id="favoritesModalContent"></div>
   </div>
@@ -2215,8 +2237,35 @@
       };
 
       const safeSet = (key, val) => {
-        try { window.localStorage.setItem(key, JSON.stringify(val)); } catch (e) {}
+        try {
+          window.localStorage.setItem(key, JSON.stringify(val));
+          return true;
+        } catch (e) {
+          return false;
+        }
       };
+
+      // Escapa texto antes de insertarlo con innerHTML (anuncios de otros usuarios,
+      // nombres de ArcGIS / Nominatim / Catastro...). Evita inyección de código (XSS).
+      const esc = (value) => String(value ?? "").replace(/[&<>"']/g, (ch) => ({
+        "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+      })[ch]);
+
+      // Solo URLs de imagen seguras (https o imágenes en data:)
+      const safeImgUrl = (url) => {
+        const u = String(url || "");
+        return /^https:\/\//i.test(u) || /^data:image\/(jpeg|png|webp|gif);base64,/i.test(u) ? u : FALLBACK_PHOTO;
+      };
+
+      // =====================================================================
+      // SUPABASE (anuncios, fotos y usuarios). Sin configuración → modo demo local
+      // =====================================================================
+      const APP_CONFIG = window.VIVIENDIA_CONFIG || {};
+      const sb = (APP_CONFIG.supabaseUrl && APP_CONFIG.supabaseAnonKey && window.supabase?.createClient)
+        ? window.supabase.createClient(APP_CONFIG.supabaseUrl, APP_CONFIG.supabaseAnonKey)
+        : null;
+      const PHOTO_BUCKET = "listing-photos";
+      let currentUser = null;
 
       // =====================================================================
       // 1. MAPA ÚNICO COMPARTIDO (LEAFLET SIN API KEY · POSICIÓN INICIAL ALELLA)
@@ -2511,7 +2560,7 @@
       function placeGpsMarker(lat, lng, labelText) {
         const gpsIcon = L.divIcon({
           className: "",
-          html: `<div class="user-gps-marker" title="${labelText || "Ubicación GPS"}"></div>`,
+          html: `<div class="user-gps-marker" title="${esc(labelText || "Ubicación GPS")}"></div>`,
           iconSize: [14, 14],
           iconAnchor: [7, 7]
         });
@@ -2835,8 +2884,56 @@
         query: DEFAULT_ADDR_TEXT
       };
 
+      SEED_LISTINGS.forEach((item) => { item.demo = true; });
+      let remoteListings = [];
+
       function getAllListings() {
-        return [...customListings, ...SEED_LISTINGS];
+        const own = sb ? remoteListings : customListings;
+        const demo = APP_CONFIG.showDemoListings === false ? [] : SEED_LISTINGS;
+        return [...own, ...demo];
+      }
+
+      const LISTING_COLUMNS = "id, owner_id, created_at, op, type, title, description, city, province, display_address, hide_exact_address, lat, lng, rc, price, area, rooms, baths, extras, photos";
+
+      function mapRemoteListing(row) {
+        return {
+          id: row.id,
+          ownerId: row.owner_id,
+          op: row.op,
+          type: row.type,
+          title: row.title,
+          city: row.city,
+          province: row.province,
+          zone: row.display_address,
+          exactAddress: row.display_address,
+          hideExactAddress: row.hide_exact_address,
+          price: Number(row.price) || 0,
+          area: Number(row.area) || 0,
+          rooms: row.rooms,
+          baths: row.baths,
+          rc: row.rc || "",
+          lat: row.lat,
+          lng: row.lng,
+          extras: Array.isArray(row.extras) ? row.extras : [],
+          photos: Array.isArray(row.photos) ? row.photos : [],
+          desc: row.description || ""
+        };
+      }
+
+      async function loadRemoteListings() {
+        if (!sb) return;
+        const { data, error } = await sb
+          .from("listings")
+          .select(LISTING_COLUMNS)
+          .eq("status", "published")
+          .order("created_at", { ascending: false })
+          .limit(500);
+        if (error) {
+          showToast("No se pudieron cargar los anuncios");
+          return;
+        }
+        remoteListings = (data || []).map(mapRemoteListing);
+        renderMapPropertyPins();
       }
 
       function formatPrice(item) {
@@ -2973,24 +3070,25 @@
         const box = document.getElementById("listingModalContent");
         if (!modal || !box) return;
 
-        activeCarouselPhotos = (item.photos && item.photos.length) ? item.photos : [FALLBACK_PHOTO];
+        activeCarouselPhotos = (item.photos && item.photos.length) ? item.photos.map(safeImgUrl) : [FALLBACK_PHOTO];
         activeCarouselIdx = 0;
         const isFav = favoriteIds.has(item.id);
         const displayLocation = item.hideExactAddress ? item.zone : (item.exactAddress || item.zone);
         const eurM2 = item.area > 0 ? Math.round(item.price / item.area).toLocaleString("es-ES") : "-";
+        const isOwner = Boolean(sb && currentUser && item.ownerId === currentUser.id);
 
         box.innerHTML = `
           <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px;">
             <div>
-              <div style="font-size:0.72rem;color:#86efac;font-weight:800;text-transform:uppercase;">${item.op === "alquilar" ? "Alquiler" : "Venta"} · ${item.type}</div>
-              <h3 style="font-size:1.05rem;font-weight:800;color:#f8fafc;margin-top:2px;">${item.title}</h3>
-              <div style="font-size:0.76rem;color:#94a3b8;margin-top:2px;">📍 ${displayLocation}</div>
+              <div style="font-size:0.72rem;color:#86efac;font-weight:800;text-transform:uppercase;">${item.op === "alquilar" ? "Alquiler" : "Venta"} · ${esc(item.type)}${item.demo ? ` <span class="demo-badge">Ejemplo</span>` : ""}</div>
+              <h3 style="font-size:1.05rem;font-weight:800;color:#f8fafc;margin-top:2px;">${esc(item.title)}</h3>
+              <div style="font-size:0.76rem;color:#94a3b8;margin-top:2px;">📍 ${esc(displayLocation)}</div>
             </div>
             <button type="button" class="btn-mini-pill" id="btnCloseListingModal">✕</button>
           </div>
 
           <div class="ad-carousel-wrap">
-            <img id="adCarouselMainImg" class="ad-carousel-img" src="${activeCarouselPhotos[0]}" alt="${item.title}" />
+            <img id="adCarouselMainImg" class="ad-carousel-img" src="${esc(activeCarouselPhotos[0])}" alt="${esc(item.title)}" />
             ${activeCarouselPhotos.length > 1 ? `
               <button type="button" class="ad-carousel-arrow prev" id="btnAdPrevPhoto" aria-label="Anterior">‹</button>
               <button type="button" class="ad-carousel-arrow next" id="btnAdNextPhoto" aria-label="Siguiente">›</button>
@@ -3007,18 +3105,18 @@
           <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;background:rgba(74,222,128,0.1);border:1px solid rgba(74,222,128,0.35);border-radius:14px;padding:10px 14px;">
             <div>
               <div style="font-size:1.35rem;font-weight:900;color:#4ade80;">${formatPrice(item)}</div>
-              <div style="font-size:0.72rem;color:#cbd5e1;">${item.area} m² · ${item.rooms} hab. · ${item.baths} baños · ${eurM2} €/m²</div>
+              <div style="font-size:0.72rem;color:#cbd5e1;">${esc(item.area)} m² · ${esc(item.rooms)} hab. · ${esc(item.baths)} baños · ${eurM2} €/m²</div>
             </div>
             <button type="button" class="btn-mini-pill" id="btnDetailFav" style="border-color:${isFav ? "#4ade80" : "rgba(148,163,184,0.3)"};color:${isFav ? "#4ade80" : "#e2e8f0"};">
               ${isFav ? "♥ En favoritos" : "♡ Guardar favorito"}
             </button>
           </div>
 
-          <p style="font-size:0.82rem;color:#e2e8f0;line-height:1.45;">${item.desc || ""}</p>
+          <p style="font-size:0.82rem;color:#e2e8f0;line-height:1.45;white-space:pre-line;">${esc(item.desc)}</p>
 
           ${(item.extras && item.extras.length) ? `
             <div class="filter-chips-row">
-              ${item.extras.map((ex) => `<span class="extra-chip active">${ex}</span>`).join("")}
+              ${item.extras.map((ex) => `<span class="extra-chip active">${esc(ex)}</span>`).join("")}
             </div>
           ` : ""}
 
@@ -3026,6 +3124,8 @@
             <button type="button" class="btn-accent" style="flex:1;" id="btnInspectInData">🟣 Analizar en Viviendia Data</button>
             <button type="button" class="btn-mini-pill" id="btnContactAdvertiser">📞 Contactar anunciante</button>
           </div>
+          ${item.demo ? `<div style="font-size:0.7rem;color:#94a3b8;">Anuncio de ejemplo: los datos no son reales.</div>` : ""}
+          ${isOwner ? `<button type="button" class="btn-mini-pill" id="btnDeleteOwnListing" style="border-color:rgba(248,113,113,0.5);color:#fca5a5;">🗑 Eliminar mi anuncio</button>` : ""}
         `;
 
         modal.dataset.currentId = item.id;
@@ -3048,6 +3148,18 @@
           const nowFav = favoriteIds.has(item.id);
           e.currentTarget.textContent = nowFav ? "♥ En favoritos" : "♡ Guardar favorito";
           e.currentTarget.style.color = nowFav ? "#4ade80" : "#e2e8f0";
+        });
+
+        document.getElementById("btnDeleteOwnListing")?.addEventListener("click", async (e) => {
+          if (!window.confirm("¿Eliminar este anuncio? No se puede deshacer.")) return;
+          e.currentTarget.disabled = true;
+          const ok = await deleteRemoteListing(item);
+          if (ok) {
+            closeListingDetail("");
+            showToast("Anuncio eliminado");
+          } else {
+            e.currentTarget.disabled = false;
+          }
         });
 
         document.getElementById("btnContactAdvertiser")?.addEventListener("click", () => {
@@ -3095,11 +3207,11 @@
             <div style="display:flex;flex-direction:column;gap:8px;">
               ${favItems.map((it) => `
                 <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;background:rgba(19,31,56,0.85);border:1px solid rgba(74,222,128,0.25);border-radius:14px;padding:10px;">
-                  <div style="min-width:0;flex:1;cursor:pointer;" data-open-fav="${it.id}">
-                    <div style="font-size:0.84rem;font-weight:800;color:#f8fafc;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${it.title}</div>
-                    <div style="font-size:0.74rem;color:#4ade80;font-weight:800;">${formatPrice(it)} · ${it.area} m² · ${it.city}</div>
+                  <div style="min-width:0;flex:1;cursor:pointer;" data-open-fav="${esc(it.id)}">
+                    <div style="font-size:0.84rem;font-weight:800;color:#f8fafc;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${esc(it.title)}</div>
+                    <div style="font-size:0.74rem;color:#4ade80;font-weight:800;">${formatPrice(it)} · ${esc(it.area)} m² · ${esc(it.city)}</div>
                   </div>
-                  <button type="button" class="btn-mini-pill" data-remove-fav="${it.id}">Quitar</button>
+                  <button type="button" class="btn-mini-pill" data-remove-fav="${esc(it.id)}">Quitar</button>
                 </div>
               `).join("")}
             </div>
@@ -3135,11 +3247,205 @@
       // =====================================================================
       // 5. FORMULARIO CONTINUO PARA PUBLICAR ANUNCIO CON FOTOS Y PRIVACIDAD
       // =====================================================================
+      // =====================================================================
+      // FOTOS, PUBLICACIÓN EN SUPABASE E INICIO DE SESIÓN
+      // =====================================================================
+      const MAX_AD_PHOTOS = 12;
+      const PHOTO_MAX_SIDE = 1600;
+      const PHOTO_JPEG_QUALITY = 0.82;
+
+      // Reduce la foto a 1600 px como máximo y la convierte a JPEG (~200-400 KB)
+      function compressImageFile(file) {
+        return new Promise((resolve, reject) => {
+          const objectUrl = URL.createObjectURL(file);
+          const img = new Image();
+          img.onload = () => {
+            const scale = Math.min(1, PHOTO_MAX_SIDE / Math.max(img.naturalWidth, img.naturalHeight));
+            const canvas = document.createElement("canvas");
+            canvas.width = Math.max(1, Math.round(img.naturalWidth * scale));
+            canvas.height = Math.max(1, Math.round(img.naturalHeight * scale));
+            canvas.getContext("2d").drawImage(img, 0, 0, canvas.width, canvas.height);
+            URL.revokeObjectURL(objectUrl);
+            const dataUrl = canvas.toDataURL("image/jpeg", PHOTO_JPEG_QUALITY);
+            canvas.toBlob((blob) => {
+              if (blob) resolve({ blob, dataUrl });
+              else reject(new Error("toBlob"));
+            }, "image/jpeg", PHOTO_JPEG_QUALITY);
+          };
+          img.onerror = () => {
+            URL.revokeObjectURL(objectUrl);
+            reject(new Error("imagen no válida"));
+          };
+          img.src = objectUrl;
+        });
+      }
+
+      function photoPathFromPublicUrl(url) {
+        const marker = `/object/public/${PHOTO_BUCKET}/`;
+        const i = String(url || "").indexOf(marker);
+        return i >= 0 ? decodeURIComponent(url.slice(i + marker.length)) : "";
+      }
+
+      async function publishRemoteListing(d) {
+        if (!sb || !currentUser) return false;
+        const listingId = crypto.randomUUID();
+        const uploadedPaths = [];
+        const bucket = sb.storage.from(PHOTO_BUCKET);
+
+        try {
+          const photoUrls = [];
+          for (let i = 0; i < d.photos.length; i++) {
+            const path = `${currentUser.id}/${listingId}/${i + 1}.jpg`;
+            const { error } = await bucket.upload(path, d.photos[i].blob, { contentType: "image/jpeg", upsert: false });
+            if (error) throw new Error(`foto ${i + 1}: ${error.message}`);
+            uploadedPaths.push(path);
+            photoUrls.push(bucket.getPublicUrl(path).data.publicUrl);
+          }
+
+          const { error: listingError } = await sb.from("listings").insert({
+            id: listingId,
+            op: d.op,
+            type: d.type,
+            title: d.title,
+            description: d.desc,
+            city: d.city.slice(0, 120),
+            province: d.province.slice(0, 120),
+            display_address: d.displayAddress.slice(0, 200),
+            hide_exact_address: d.hideExact,
+            lat: d.lat,
+            lng: d.lng,
+            price: d.price,
+            area: d.area,
+            rooms: d.rooms,
+            baths: d.baths,
+            extras: d.extras,
+            photos: photoUrls
+          });
+          if (listingError) throw new Error(listingError.message);
+
+          // La dirección exacta solo la puede leer el anunciante (tabla privada)
+          const { error: privateError } = await sb.from("listing_private").insert({
+            listing_id: listingId,
+            exact_address: d.exactAddress,
+            exact_lat: d.exactLat,
+            exact_lng: d.exactLng
+          });
+          if (privateError) console.warn("listing_private:", privateError.message);
+
+          return true;
+        } catch (err) {
+          if (uploadedPaths.length) {
+            await bucket.remove(uploadedPaths).catch(() => {});
+          }
+          console.error("Error al publicar:", err);
+          showToast(`No se pudo publicar el anuncio (${err.message || "error"})`);
+          return false;
+        }
+      }
+
+      async function deleteRemoteListing(item) {
+        if (!sb || !currentUser) return false;
+        const { error } = await sb.from("listings").delete().eq("id", item.id);
+        if (error) {
+          showToast(`No se pudo eliminar (${error.message})`);
+          return false;
+        }
+        const paths = (item.photos || []).map(photoPathFromPublicUrl).filter(Boolean);
+        if (paths.length) await sb.storage.from(PHOTO_BUCKET).remove(paths).catch(() => {});
+        favoriteIds.delete(item.id);
+        safeSet("viviendia_fav_ids_v1", [...favoriteIds]);
+        await loadRemoteListings();
+        return true;
+      }
+
+      function openLoginModal(message) {
+        const modal = document.getElementById("loginModal");
+        const box = document.getElementById("loginModalContent");
+        if (!sb || !modal || !box) return;
+
+        box.innerHTML = `
+          <div style="display:flex;justify-content:space-between;align-items:center;">
+            <h3 style="font-size:1.02rem;font-weight:800;color:#86efac;">Accede a Viviendia</h3>
+            <button type="button" class="btn-mini-pill" id="btnCloseLogin">✕</button>
+          </div>
+          <p style="font-size:0.8rem;color:#cbd5e1;line-height:1.45;">${esc(message || "Te enviaremos un enlace de acceso a tu correo. Sin contraseñas.")}</p>
+          <div class="field-col">
+            <label for="inpLoginEmail">Correo electrónico</label>
+            <input type="email" id="inpLoginEmail" class="p-input" placeholder="tu@correo.com" autocomplete="email" />
+          </div>
+          <button type="button" class="btn-primary-search" id="btnSendMagicLink">Enviarme el enlace</button>
+          <div id="loginStatus" style="font-size:0.76rem;color:#94a3b8;min-height:1em;"></div>
+        `;
+        modal.classList.add("open");
+
+        const close = () => {
+          modal.classList.remove("open");
+          syncBottomNavSelection(state.searchExpanded ? "search" : "home");
+        };
+        document.getElementById("btnCloseLogin")?.addEventListener("click", close);
+
+        const send = async () => {
+          const email = (document.getElementById("inpLoginEmail")?.value || "").trim();
+          const status = document.getElementById("loginStatus");
+          const btn = document.getElementById("btnSendMagicLink");
+          if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+            if (status) status.textContent = "Escribe un correo válido.";
+            return;
+          }
+          btn.disabled = true;
+          btn.textContent = "Enviando...";
+          const { error } = await sb.auth.signInWithOtp({
+            email,
+            options: { emailRedirectTo: `${location.origin}${location.pathname}` }
+          });
+          btn.disabled = false;
+          btn.textContent = "Enviarme el enlace";
+          if (status) {
+            status.style.color = error ? "#fca5a5" : "#86efac";
+            status.textContent = error
+              ? `No se pudo enviar el enlace (${error.message}).`
+              : `Listo. Abre el enlace que te hemos enviado a ${email} desde este dispositivo.`;
+          }
+        };
+        document.getElementById("btnSendMagicLink")?.addEventListener("click", send);
+        document.getElementById("inpLoginEmail")?.addEventListener("keydown", (e) => {
+          if (e.key === "Enter") send();
+        });
+        setTimeout(() => document.getElementById("inpLoginEmail")?.focus(), 50);
+      }
+
+      document.getElementById("loginModal")?.addEventListener("click", function (e) {
+        if (e.target === this) {
+          this.classList.remove("open");
+          syncBottomNavSelection(state.searchExpanded ? "search" : "home");
+        }
+      });
+
+      async function initSupabase() {
+        if (!sb) return;
+        const { data } = await sb.auth.getSession();
+        currentUser = data?.session?.user || null;
+        sb.auth.onAuthStateChange((event, session) => {
+          const wasSignedIn = Boolean(currentUser);
+          currentUser = session?.user || null;
+          if (event === "SIGNED_IN" && !wasSignedIn && currentUser) {
+            showToast(`Sesión iniciada: ${currentUser.email}`);
+          }
+        });
+        await loadRemoteListings();
+      }
+
       function openCreateAdModal() {
         const modal = document.getElementById("createAdModal");
         const box = document.getElementById("createAdModalContent");
         if (!modal || !box) return;
 
+        if (sb && !currentUser) {
+          openLoginModal("Para publicar un anuncio necesitas iniciar sesión. Te enviaremos un enlace de acceso a tu correo.");
+          return;
+        }
+
+        // Cada foto: { blob (JPEG comprimido), dataUrl (vista previa / modo demo) }
         let uploadedPhotos = [];
         let draftRooms = 3;
         let draftBaths = 2;
@@ -3151,6 +3457,14 @@
             <h3 style="font-size:1.02rem;font-weight:800;color:#86efac;">Publica tu anuncio en Viviendia</h3>
             <button type="button" class="btn-mini-pill" id="btnCloseCreateAd">✕</button>
           </div>
+          ${sb ? `
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:0.74rem;color:#94a3b8;">
+              <span>Publicando como <strong style="color:#e2e8f0;">${esc(currentUser?.email || "")}</strong></span>
+              <button type="button" class="btn-mini-pill" id="btnSignOut">Cerrar sesión</button>
+            </div>
+          ` : `
+            <div style="font-size:0.72rem;color:#fcd34d;">Modo demo: el anuncio se guardará solo en este navegador.</div>
+          `}
 
           <div class="form-section-card">
             <div class="form-section-title">1. Operación y tipo de inmueble</div>
@@ -3179,7 +3493,7 @@
             <div class="form-section-title">2. Ubicación y privacidad</div>
             <div class="field-col">
               <label>Calle, número y municipio</label>
-              <input type="text" id="newAdAddr" class="p-input" value="${state.direccion}" placeholder="Ej. Avinguda Gaietana, 50, Alella" />
+              <input type="text" id="newAdAddr" class="p-input" value="${esc(state.direccion)}" placeholder="Ej. Avinguda Gaietana, 50, Alella" />
             </div>
             <div class="radio-pill-group">
               <button type="button" class="radio-pill active" id="pillHideExact">🛡️ Mostrar solo zona aproximada</button>
@@ -3252,9 +3566,9 @@
         const renderPhotoThumbs = () => {
           const grid = document.getElementById("newAdPhotoGrid");
           if (!grid) return;
-          grid.innerHTML = uploadedPhotos.map((src, i) => `
+          grid.innerHTML = uploadedPhotos.map((photo, i) => `
             <div class="photo-thumb-card">
-              <img src="${src}" alt="Foto ${i + 1}" />
+              <img src="${esc(photo.dataUrl)}" alt="Foto ${i + 1}" />
               ${i === 0 ? `<span class="photo-cover-badge">Portada</span>` : ""}
               <button type="button" class="photo-remove-btn" data-rm-photo="${i}">✕</button>
             </div>
@@ -3268,18 +3582,31 @@
           renderPhotoThumbs();
         });
 
-        document.getElementById("inpAdPhotos")?.addEventListener("change", (e) => {
-          const files = Array.from(e.target.files || []).slice(0, 10);
-          files.forEach((file) => {
-            const reader = new FileReader();
-            reader.onload = () => {
-              if (typeof reader.result === "string") {
-                uploadedPhotos.push(reader.result);
-                renderPhotoThumbs();
-              }
-            };
-            reader.readAsDataURL(file);
-          });
+        document.getElementById("inpAdPhotos")?.addEventListener("change", async (e) => {
+          const input = e.target;
+          const files = Array.from(input.files || []).filter((f) => f.type.startsWith("image/"));
+          input.value = "";
+          const room = MAX_AD_PHOTOS - uploadedPhotos.length;
+          if (room <= 0) {
+            showToast(`Máximo ${MAX_AD_PHOTOS} fotos por anuncio`);
+            return;
+          }
+          if (files.length > room) showToast(`Solo se añadirán ${room} fotos (máximo ${MAX_AD_PHOTOS})`);
+          for (const file of files.slice(0, room)) {
+            try {
+              uploadedPhotos.push(await compressImageFile(file));
+              renderPhotoThumbs();
+            } catch (_) {
+              showToast(`No se pudo leer la foto ${file.name}`);
+            }
+          }
+        });
+
+        document.getElementById("btnSignOut")?.addEventListener("click", async () => {
+          await sb?.auth.signOut();
+          modal.classList.remove("open");
+          syncBottomNavSelection(state.searchExpanded ? "search" : "home");
+          showToast("Sesión cerrada");
         });
 
         document.getElementById("btnCloseCreateAd")?.addEventListener("click", () => {
@@ -3328,45 +3655,108 @@
           });
         });
 
-        document.getElementById("btnSubmitNewAd")?.addEventListener("click", async () => {
+        document.getElementById("btnSubmitNewAd")?.addEventListener("click", async (ev) => {
+          const submitBtn = ev.currentTarget;
           const op = document.getElementById("newAdOp")?.value || "comprar";
           const type = document.getElementById("newAdType")?.value || "Piso";
-          const addr = (document.getElementById("newAdAddr")?.value || "").trim() || DEFAULT_ADDR_TEXT;
+          const addr = (document.getElementById("newAdAddr")?.value || "").trim().slice(0, 200);
           const price = parseFloat(document.getElementById("newAdPrice")?.value || "0");
-          const area = parseFloat(document.getElementById("newAdArea")?.value || "95");
-          const title = (document.getElementById("newAdTitle")?.value || "").trim() || `${type} en ${state.municipio}`;
-          const desc = (document.getElementById("newAdDesc")?.value || "").trim();
+          const area = parseFloat(document.getElementById("newAdArea")?.value || "0");
+          const desc = (document.getElementById("newAdDesc")?.value || "").trim().slice(0, 4000);
 
-          if (!price || price <= 0) {
+          if (!addr) {
+            showToast("Indica la calle, número y municipio del inmueble");
+            return;
+          }
+          if (!(price > 0 && price < 1e9)) {
             showToast("Introduce un precio válido para el anuncio");
             return;
           }
+          if (!(area > 0 && area < 1e6)) {
+            showToast("Introduce una superficie válida (m²)");
+            return;
+          }
 
-          let adLat = state.lat + (Math.random() - 0.5) * 0.0022;
-          let adLng = state.lng + (Math.random() - 0.5) * 0.0022;
+          submitBtn.disabled = true;
+          submitBtn.textContent = "Publicando...";
+          const restoreBtn = () => {
+            submitBtn.disabled = false;
+            submitBtn.textContent = "Publicar anuncio ahora";
+          };
+
+          // Geocodificar la dirección (coordenadas, municipio y provincia reales del anuncio)
+          let adLat = null;
+          let adLng = null;
+          let city = state.municipio || DEFAULT_GPS.city;
+          let province = state.provincia || DEFAULT_GPS.prov;
           try {
-            const res = await fetch(`https://nominatim.openstreetmap.org/search?format=jsonv2&countrycodes=es&limit=1&q=${encodeURIComponent(addr)}`);
+            const res = await fetch(`https://nominatim.openstreetmap.org/search?format=jsonv2&addressdetails=1&countrycodes=es&limit=1&q=${encodeURIComponent(addr)}`);
             if (res.ok) {
               const found = await res.json();
               if (found?.length) {
                 adLat = parseFloat(found[0].lat);
                 adLng = parseFloat(found[0].lon);
+                const a = found[0].address || {};
+                city = a.city || a.town || a.village || a.municipality || city;
+                province = a.province || a.state || province;
               }
             }
           } catch (_) {}
 
+          if (!Number.isFinite(adLat) || !Number.isFinite(adLng)) {
+            if (sb) {
+              restoreBtn();
+              showToast("No encontramos esa dirección. Revisa calle, número y municipio.");
+              return;
+            }
+            adLat = state.lat;
+            adLng = state.lng;
+          }
+
+          // Si la dirección está oculta, se publica una posición desplazada (~50-80 m)
           const jitterLat = draftHideExact ? adLat + (Math.random() - 0.5) * 0.0014 : adLat;
           const jitterLng = draftHideExact ? adLng + (Math.random() - 0.5) * 0.0014 : adLng;
+          const street = addr.split(",")[0].replace(/\s*\d+\s*$/, "").trim();
+          const displayAddress = draftHideExact ? `Zona ${street} · ${city}` : addr;
+          const typedTitle = (document.getElementById("newAdTitle")?.value || "").trim();
+          const title = (typedTitle.length >= 3 ? typedTitle : `${type} en ${city}`).slice(0, 140);
 
+          const finishOk = () => {
+            portalState.op = op;
+            portalState.type = "all";
+            modal.classList.remove("open");
+            mainMap.setView([jitterLat, jitterLng], 16);
+            setSearchMapMode(true);
+            showToast("¡Anuncio publicado y visible en el mapa!");
+          };
+
+          if (sb) {
+            const ok = await publishRemoteListing({
+              op, type, title, desc, city, province, displayAddress,
+              hideExact: draftHideExact, lat: jitterLat, lng: jitterLng,
+              exactAddress: addr, exactLat: adLat, exactLng: adLng,
+              price, area, rooms: draftRooms, baths: draftBaths,
+              extras: [...selectedExtras], photos: uploadedPhotos
+            });
+            if (!ok) {
+              restoreBtn();
+              return;
+            }
+            await loadRemoteListings();
+            finishOk();
+            return;
+          }
+
+          // Modo demo: se guarda solo en este navegador
           const newListing = {
             id: `viv-custom-${Date.now()}`,
             op,
             type,
             title,
-            city: state.municipio || "Alella",
-            province: state.provincia || "Barcelona",
-            zone: `Zona ${addr.split(",")[0]} · ${state.municipio || "Alella"}`,
-            exactAddress: addr,
+            city,
+            province,
+            zone: displayAddress,
+            exactAddress: displayAddress,
             hideExactAddress: draftHideExact,
             price,
             area,
@@ -3376,19 +3766,18 @@
             lat: jitterLat,
             lng: jitterLng,
             extras: [...selectedExtras],
-            photos: uploadedPhotos.length ? uploadedPhotos : [PHOTO_BANK[0], PHOTO_BANK[2]],
-            desc: desc || "Inmueble publicado directamente por particular en Viviendia."
+            photos: uploadedPhotos.map((p) => p.dataUrl),
+            desc
           };
 
           customListings.unshift(newListing);
-          safeSet("viviendia_custom_listings_v1", customListings);
-
-          portalState.op = op;
-          portalState.type = "all";
-          modal.classList.remove("open");
-          mainMap.setView([jitterLat, jitterLng], 15);
-          setSearchMapMode(true);
-          showToast("¡Anuncio publicado y visible en el mapa!");
+          if (!safeSet("viviendia_custom_listings_v1", customListings)) {
+            customListings.shift();
+            restoreBtn();
+            showToast("No hay espacio en este navegador para guardar el anuncio. Prueba con menos fotos.");
+            return;
+          }
+          finishOk();
         });
       }
 
@@ -3640,7 +4029,7 @@
                 <span>${c.icon} ${c.title}</span>
                 <span class="service-metric-count">${c.count}</span>
               </div>
-              <div class="service-metric-nearest" title="${c.nearest}">${c.nearest}</div>
+              <div class="service-metric-nearest" title="${esc(c.nearest)}">${esc(c.nearest)}</div>
             </div>
           `).join("");
         }
@@ -3667,8 +4056,8 @@
         if (distList) {
           distList.innerHTML = distanceRows.map((r) => `
             <div class="key-distance-row">
-              <span class="key-distance-label" title="${r.label}">${r.label}</span>
-              <span class="key-distance-val">${r.val}</span>
+              <span class="key-distance-label" title="${esc(r.label)}">${esc(r.label)}</span>
+              <span class="key-distance-val">${esc(r.val)}</span>
             </div>
           `).join("");
         }
@@ -3918,10 +4307,10 @@
                 constructionEntries = consMatches.slice(0, 6).map((m, idx) => {
                   const block = m[1];
                   const uso = (block.match(/<lcd>([^<]+)<\/lcd>/i) || block.match(/<luso>([^<]+)<\/luso>/i) || [])[1] || `Construcción ${idx + 1}`;
-                  const esc = (block.match(/<es>([^<]+)<\/es>/i) || [])[1] || "";
+                  const escalera = (block.match(/<es>([^<]+)<\/es>/i) || [])[1] || "";
                   const pta = (block.match(/<pt>([^<]+)<\/pt>/i) || [])[1] || "";
                   const sup = (block.match(/<stl>(\d+)<\/stl>/i) || [])[1] || "";
-                  const ubParts = [esc && `Esc. ${esc}`, pta && `Pt. ${pta}`].filter(Boolean).join(" · ");
+                  const ubParts = [escalera && `Esc. ${escalera}`, pta && `Pt. ${pta}`].filter(Boolean).join(" · ");
                   return {
                     label: `${uso.trim()}${ubParts ? ` (${ubParts})` : ""}`,
                     sup: sup ? `${parseInt(sup, 10).toLocaleString("es-ES")} m²` : ""
@@ -3969,8 +4358,8 @@
         if (pubConstructionsItems) {
           pubConstructionsItems.innerHTML = constructionEntries.map((c) => `
             <div class="construction-item-row">
-              <span>${c.label}</span>
-              ${c.sup ? `<span class="construction-item-meta">${c.sup}</span>` : ""}
+              <span>${esc(c.label)}</span>
+              ${c.sup ? `<span class="construction-item-meta">${esc(c.sup)}</span>` : ""}
             </div>
           `).join("");
         }
@@ -4120,18 +4509,18 @@
             </div>
           </div>
           <div style="background:#131c31;border:1px solid rgba(148,163,184,0.2);border-radius:12px;padding:12px;font-size:0.82rem;display:grid;grid-template-columns:1fr 1fr;gap:8px;">
-            <div><span style="color:#94a3b8;">Referencia Catastral:</span><br/><strong style="color:#4ade80;">${state.rc || "No especificada"}</strong></div>
+            <div><span style="color:#94a3b8;">Referencia Catastral:</span><br/><strong style="color:#4ade80;">${esc(state.rc || "No especificada")}</strong></div>
             <div><span style="color:#94a3b8;">Coordenadas WGS84:</span><br/><strong>${state.lat.toFixed(6)}, ${state.lng.toFixed(6)}</strong></div>
-            <div style="grid-column:1/-1;"><span style="color:#94a3b8;">Localización:</span><br/><strong>${state.direccion}</strong></div>
+            <div style="grid-column:1/-1;"><span style="color:#94a3b8;">Localización:</span><br/><strong>${esc(state.direccion)}</strong></div>
           </div>
           <div style="background:#131c31;border:1px solid rgba(148,163,184,0.2);border-radius:12px;padding:12px;font-size:0.82rem;display:flex;flex-direction:column;gap:6px;">
             <div style="font-weight:800;color:#67e8f9;">Datos Catastrales y Normativos</div>
-            <div><strong>Municipio / Provincia:</strong> ${state.municipio} (${state.provincia})</div>
+            <div><strong>Municipio / Provincia:</strong> ${esc(state.municipio)} (${esc(state.provincia)})</div>
             <div><strong>Radón (CTE DB HS-6):</strong> Verificar clasificación municipal en el mapa oficial del CSN.</div>
           </div>
           <div style="background:rgba(192,132,252,0.14);border:1px solid rgba(192,132,252,0.45);border-radius:12px;padding:12px;">
             <div style="font-size:0.75rem;color:#e9d5ff;font-weight:700;">Valoración Orientativa de Mercado (Viviendia Data)</div>
-            <div style="font-size:1.4rem;font-weight:900;color:#c084fc;margin:4px 0;">${estPrice}</div>
+            <div style="font-size:1.4rem;font-weight:900;color:#c084fc;margin:4px 0;">${esc(estPrice)}</div>
             <div style="font-size:0.74rem;color:#cbd5e1;">Contraste siempre el Valor de Referencia oficial en la Sede Electrónica del Catastro (ejercicio ${CURRENT_YEAR}).</div>
           </div>
         `;
@@ -4180,8 +4569,8 @@
         box.innerHTML = list.map((item, idx) => `
           <div class="compare-item">
             <div>
-              <div style="font-weight:700;color:#f8fafc;">${item.rc || item.dir}</div>
-              <div style="font-size:0.68rem;color:#94a3b8;">${item.sup} m² · ${item.price}</div>
+              <div style="font-weight:700;color:#f8fafc;">${esc(item.rc || item.dir)}</div>
+              <div style="font-size:0.68rem;color:#94a3b8;">${esc(item.sup)} m² · ${esc(item.price)}</div>
             </div>
             <button type="button" class="btn-mini-pill" data-del-cmp="${idx}">✕</button>
           </div>
@@ -4348,6 +4737,7 @@
       syncDataExternalLinks();
       updateWalkEnvironmentAndDistances(DEFAULT_GPS.lat, DEFAULT_GPS.lng, DEFAULT_GPS.city);
       forceMapRefresh([DEFAULT_GPS.lat, DEFAULT_GPS.lng], 15);
+      initSupabase();
     })();
   </script>
 </body>
