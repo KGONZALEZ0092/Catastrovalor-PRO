@@ -936,6 +936,27 @@
       justify-content: space-between;
       gap: 8px;
     }
+    /* La cabecera de la ficha (con "Ocultar") queda fija arriba al desplazar el contenido */
+    #leftPublicBox > .popup-header-bar {
+      position: sticky;
+      top: -14px;
+      z-index: 20;
+      margin: -14px -14px 0;
+      padding: 12px 14px 10px;
+      background: #17112e;
+      isolation: isolate;
+      border-bottom: 1px solid var(--accent-border);
+      border-radius: 16px 16px 0 0;
+    }
+    #btnTogglePopupBody { flex-shrink: 0; }
+    @media (max-width: 768px) {
+      #leftPublicBox > .popup-header-bar {
+        top: -10px;
+        margin: -10px -10px 0;
+        padding: 10px 10px 8px;
+        border-radius: 18px 18px 0 0;
+      }
+    }
 
     .popup-title {
       font-size: 0.96rem;
@@ -2191,7 +2212,7 @@
           <span><i style="background:#7fb069"></i>&lt; 100</span><span><i style="background:#f2d16b"></i>101–200</span><span><i style="background:#f0a04b"></i>201–300</span><span><i style="background:#e4572e"></i>301–400</span><span><i style="background:#a4161a"></i>&gt; 400</span>
         </div>
         <div class="layers-legend" id="legendPrecio" hidden>
-          <div class="layers-group-title">Valor tasado (€/m²)</div>
+          <div class="layers-group-title">Valor de la vivienda (€/m²). Borde continuo: dato oficial · discontinuo: estimación · muy tenue: media provincial</div>
           <span><i style="background:#1e3a8a"></i>&lt; 1.000</span><span><i style="background:#2563eb"></i>1.000–1.500</span><span><i style="background:#0ea5e9"></i>1.500–2.000</span><span><i style="background:#22c55e"></i>2.000–2.500</span><span><i style="background:#eab308"></i>2.500–3.000</span><span><i style="background:#f97316"></i>3.000–4.000</span><span><i style="background:#dc2626"></i>&gt; 4.000</span>
         </div>
         <div class="layers-legend" id="legendAlquiler" hidden>
@@ -2213,7 +2234,7 @@
     <section id="leftPublicBox" aria-label="Datos públicos del inmueble">
       <div class="popup-header-bar">
         <span class="popup-title">Datos públicos del inmueble (Catastro)</span>
-        <button type="button" class="btn-mini-pill" id="btnTogglePopupBody">Ocultar</button>
+        <button type="button" class="btn-mini-pill" id="btnTogglePopupBody" aria-label="Ocultar la ficha">✕ Ocultar</button>
       </div>
 
       <div id="popupBodyContent" style="display:flex; flex-direction:column; gap:7px;">
@@ -5502,7 +5523,7 @@
         { key: "ruido_rail", group: "Ruido (mapa europeo, cobertura parcial)", label: "Ruido del ferrocarril (Lden)", note: "Agencia Europea de Medio Ambiente", color: "#b91c1c", make: () => new NoiseLayer("rail", { pane: "thematicPane", maxZoom: 20, attribution: "Ruido © EEA" }) },
         { key: "ruido_air", group: "Ruido (mapa europeo, cobertura parcial)", label: "Ruido de aeropuertos (Lden)", note: "Agencia Europea de Medio Ambiente", color: "#7f1d1d", make: () => new NoiseLayer("air", { pane: "thematicPane", maxZoom: 20, attribution: "Ruido © EEA" }) },
         { key: "alquiler", group: "Mercado", label: "Precio del alquiler (€/m²/mes)", note: "Índice del Ministerio por sección censal · visible al acercarte", color: "#0ea5e9", make: () => new RentLayer() },
-        { key: "precio", group: "Mercado", label: "Precio de la vivienda (€/m²)", note: "Valor tasado · municipios > 25.000 hab. y provincias", color: "#f97316", make: () => new PriceLayer() },
+        { key: "precio", group: "Mercado", label: "Precio de la vivienda (€/m²)", note: "Valor tasado oficial (> 25.000 hab.) y estimación para el resto", color: "#f97316", make: () => new PriceLayer() },
         { key: "natura", group: "Medio natural (Cataluña)", label: "Red Natura 2000", note: "ZEC y ZEPA", color: "#16a34a", make: () => new ArcGisExportLayer(DIBA_SITAC, "8", { pane: "thematicPane", maxZoom: 20, attribution: "© Diputació de Barcelona · Generalitat" }) },
         { key: "pein", group: "Medio natural (Cataluña)", label: "Espacios PEIN", note: "Plan de espacios de interés natural", color: "#65a30d", make: () => new ArcGisExportLayer(DIBA_SITAC, "7", { pane: "thematicPane", maxZoom: 20, attribution: "© Diputació de Barcelona · Generalitat" }) },
         { key: "parcs", group: "Medio natural (Cataluña)", label: "Parques naturales (Diputació)", note: "Provincia de Barcelona", color: "#15803d", make: () => new ArcGisExportLayer(DIBA_SITAC, "9", { pane: "thematicPane", maxZoom: 20, attribution: "© Diputació de Barcelona" }) },
@@ -6139,11 +6160,14 @@
           fetchJsonCached(`${DATA_BASE}precios_mapa.json`, 30000).then((data) => {
             if (!this._map) return;
             this._geo = L.geoJSON(data, {
-              pane: "thematicPane",
+              renderer: L.canvas({ pane: "thematicPane", padding: 0.3 }),
               style: (f) => this._style(f),
               onEachFeature: (f, l) => {
                 const p = f.properties;
-                l.bindTooltip(`<strong>${esc(p.n)}</strong>${p.m ? "" : " (provincia)"}<br/>${esc(fmtEur(p.v))}/m²${p.y != null ? ` · ${esc(fmtPct(p.y))} anual` : ""}`, { sticky: true });
+                const how = p.k === "o" ? `valor tasado oficial${p.y != null ? ` · ${esc(fmtPct(p.y))} anual` : ""}`
+                  : p.k === "e" ? "estimación a partir del alquiler oficial del municipio"
+                  : "sin dato municipal: media de la provincia";
+                l.bindTooltip(`<strong>${esc(p.n)}</strong><br/>${p.k === "e" ? "≈ " : ""}${esc(fmtEur(p.v))}/m²<br/><span style="opacity:.75">${how}</span>`, { sticky: true });
               }
             }).addTo(this._group);
           }).catch(() => showToast("No se pudo cargar la capa de precios"));
@@ -6156,13 +6180,14 @@
           return "Precios © Ministerio de Vivienda (valor tasado)";
         },
         _style(f) {
-          const muni = Boolean(f.properties.m);
+          const k = f.properties.k;
           return {
-            color: muni ? "#f8fafc" : "#0f172a",
-            weight: muni ? 1 : 0.8,
-            opacity: this._opacity,
+            color: k === "o" ? "#f8fafc" : "#e2e8f0",
+            weight: k === "o" ? 1.2 : 0.5,
+            dashArray: k === "o" ? null : "3 3",
+            opacity: this._opacity * (k === "p" ? 0.35 : 0.7),
             fillColor: priceColor(f.properties.v),
-            fillOpacity: this._opacity * (muni ? 0.75 : 0.45)
+            fillOpacity: this._opacity * (k === "o" ? 0.8 : k === "e" ? 0.6 : 0.2)
           };
         },
         setOpacity(o) {
@@ -6209,11 +6234,9 @@
           return { prov: code.slice(0, 2), muni: code, name: alq?.muni?.[code]?.n || "" };
         }
         const data = await fetchJsonCached(`${DATA_BASE}precios_mapa.json`, 30000);
-        const hits = (data.features || []).filter((f) => pointInGeometry(f.geometry, lng, lat));
-        const m = hits.find((f) => f.properties.m);
-        const p = hits.find((f) => !f.properties.m);
-        if (!m && !p) return null;
-        return { prov: (m || p).properties.c.slice(0, 2), muni: m ? m.properties.c : null, name: m?.properties.n || "" };
+        const m = (data.features || []).find((f) => pointInGeometry(f.geometry, lng, lat));
+        if (!m) return null;
+        return { prov: m.properties.c.slice(0, 2), muni: m.properties.c, name: m.properties.n || "" };
       }
 
       let marketSeq = 0;
@@ -6245,17 +6268,34 @@
           }
           const muni = codes.muni ? precios.muni[codes.muni] : null;
           const prov = precios.prov[codes.prov];
+          // Municipios sin dato oficial (< 25.000 hab.): estimación con el alquiler oficial del municipio
+          // y la relación precio/alquiler de su provincia (error típico frente al dato oficial: ±10-15 %)
+          let est = null;
+          if (!muni && codes.muni && prov) {
+            const alq = await fetchJsonCached(`${DATA_BASE}alquiler.json`).catch(() => null);
+            const am = alq?.muni?.[codes.muni];
+            const ap = alq?.prov?.[codes.prov];
+            const key = am?.vc != null && ap?.vc ? "vc" : am?.vu != null && ap?.vu ? "vu" : null;
+            if (key) est = { price: Math.round((am[key] * prov[0]) / ap[key]), name: am.n || codes.name };
+          }
           const zone = muni
             ? { price: muni[0], yoy: muni[1], label: `${muni[3]} (municipio)`, n: muni[2] }
+            : est ? { price: est.price, yoy: null, label: `${est.name} (estimación)`, n: null, est: true, provPrice: prov[0], provName: prov[2], provYoy: prov[1] }
             : prov ? { price: prov[0], yoy: prov[1], label: `Provincia de ${prov[2]}`, n: null } : null;
           const ipv = await ineIpv(codes.prov).catch(() => null);
           if (seq !== marketSeq) return;
 
           let html = "";
           if (zone) {
-            html += afRow("Valor tasado medio", `<strong>${esc(fmtEur(zone.price))}/m²</strong> · ${esc(zone.label)}`);
-            if (zone.yoy != null) html += afRow("Variación anual", esc(fmtPct(zone.yoy)), zone.yoy >= 0 ? "" : "no");
-            if (!muni) html += `<div class="afeccion-row muted">El Ministerio solo publica el dato municipal para municipios de más de 25.000 habitantes; aquí se usa la media de la provincia.</div>`;
+            if (zone.est) {
+              html += afRow("Valor estimado", `<strong>≈ ${esc(fmtEur(zone.price))}/m²</strong> · ${esc(zone.label)}`);
+              html += afRow("Media provincial", `${esc(fmtEur(zone.provPrice))}/m² (valor tasado, provincia de ${esc(zone.provName)})${zone.provYoy != null ? ` · ${esc(fmtPct(zone.provYoy))} anual` : ""}`);
+              html += `<div class="afeccion-row muted">El Ministerio solo publica el valor tasado de municipios de más de 25.000 habitantes. Para el resto se estima con el alquiler oficial del municipio y la relación precio/alquiler de la provincia (desviación típica frente al dato oficial: ±10-15 %).</div>`;
+            } else {
+              html += afRow("Valor tasado medio", `<strong>${esc(fmtEur(zone.price))}/m²</strong> · ${esc(zone.label)}`);
+              if (zone.yoy != null) html += afRow("Variación anual", esc(fmtPct(zone.yoy)), zone.yoy >= 0 ? "" : "no");
+              if (!muni) html += `<div class="afeccion-row muted">El Ministerio solo publica el dato municipal para municipios de más de 25.000 habitantes y aquí no hay alquiler oficial para estimarlo: se usa la media de la provincia.</div>`;
+            }
           }
           state.market = zone ? { price: zone.price, label: zone.label, period: precios.periodo, lat, lng } : null;
           if (zone) {
@@ -6284,7 +6324,7 @@
           html += `<div class="afeccion-row muted">Valor tasado: Ministerio de Vivienda y Agenda Urbana, ${esc(precios.periodo)}. Es una media de tasaciones, no el precio de un inmueble concreto: el valor aproximado es orientativo.</div>`;
           list.innerHTML = html;
           setText("marketBadge", zone ? `${fmtEur(zone.price)}/m²` : "—");
-          state.marketReport = { lat, lng, rows: [...(zone ? [["Valor tasado medio", `${fmtEur(zone.price)}/m² · ${zone.label}`]] : []), ...(rent?.report || [])] };
+          state.marketReport = { lat, lng, rows: [...(zone ? [[zone.est ? "Valor estimado" : "Valor tasado medio", `${zone.est ? "≈ " : ""}${fmtEur(zone.price)}/m² · ${zone.label}`]] : []), ...(rent?.report || [])] };
         } catch (err) {
           if (seq !== marketSeq) return;
           list.innerHTML = afRow("Precio de la zona", "No disponible ahora mismo", "na");
