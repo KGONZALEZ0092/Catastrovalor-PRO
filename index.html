@@ -923,11 +923,12 @@
         flex-wrap: wrap;
       }
       #leftPublicBox .btn-tramite {
-        white-space: normal;
-        line-height: 1.2;
-        font-size: 0.76rem;
-        padding: 7px 6px;
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 3px;
+        padding: 7px 8px;
       }
+      #leftPublicBox .tram-txt small { display: none; }
     }
 
     .popup-header-bar {
@@ -971,34 +972,63 @@
     }
 
     .btn-tramite {
-      border-radius: 999px;
-      padding: 8px 9px;
-      font-size: 0.84rem;
-      font-weight: 800;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      min-width: 0;
+      border-radius: 12px;
+      padding: 9px 10px;
       cursor: pointer;
-      text-align: center;
-      border: 1px solid transparent;
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
+      text-align: left;
+      background: #1b2238;
+      border: 1px solid rgba(148, 163, 184, 0.28);
+      border-left-width: 4px;
+      color: #f8fafc;
+      font-family: inherit;
+      transition: background 0.15s, border-color 0.15s, transform 0.1s;
     }
+    .btn-tramite:hover { background: #232c47; }
+    .btn-tramite:active { transform: scale(0.98); }
+    .btn-tramite:focus-visible { outline: 2px solid var(--accent-light); outline-offset: 2px; }
+    .tram-ico { font-size: 1.15rem; line-height: 1; flex-shrink: 0; }
+    .tram-txt { display: flex; flex-direction: column; min-width: 0; line-height: 1.2; }
+    .tram-txt b { font-size: 0.8rem; font-weight: 800; color: #f8fafc; }
+    .tram-txt small { font-size: 0.66rem; font-weight: 600; color: #cbd5e1; }
+    .btn-cert { border-left-color: #f59e0b; }
+    .btn-pdf { border-left-color: #a855f7; }
+    .btn-nota { border-left-color: #38bdf8; }
 
-    .btn-cert {
-      background: rgba(245, 158, 11, 0.18);
-      border-color: rgba(251, 191, 36, 0.45);
-      color: #fcd34d;
-    }
-
-    .btn-pdf {
-      background: rgba(168, 85, 247, 0.22);
-      border-color: rgba(192, 132, 252, 0.52);
-      color: #e9d5ff;
-    }
-
-    .btn-nota {
-      background: rgba(14, 165, 233, 0.2);
-      border-color: rgba(56, 189, 248, 0.48);
-      color: #bae6fd;
+    /* Ventanas de trámites */
+    .tram-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; border-bottom: 1px solid rgba(192,132,252,0.4); padding-bottom: 10px; }
+    .tram-title { font-size: 1.05rem; font-weight: 900; color: #f3e8ff; }
+    .tram-sub { font-size: 0.76rem; color: #cbd5e1; margin-top: 2px; }
+    .tram-card { background: #131c31; border: 1px solid rgba(148,163,184,0.22); border-radius: 12px; padding: 12px 14px; font-size: 0.86rem; line-height: 1.5; color: #e2e8f0; display: flex; flex-direction: column; gap: 10px; }
+    .tram-card p { margin: 0; }
+    .tram-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+    .tram-btn { font-family: inherit; font-size: 0.84rem; font-weight: 800; padding: 9px 14px; border-radius: 10px; cursor: pointer; background: #1e293b; color: #f8fafc; border: 1px solid rgba(148,163,184,0.4); }
+    .tram-btn.primary { background: var(--accent-strong); color: var(--accent-contrast); border-color: transparent; }
+    .tram-btn.copied { background: #166534; border-color: #22c55e; color: #fff; }
+    .tram-link { color: var(--accent-light); font-weight: 700; font-size: 0.84rem; }
+    .tram-data { display: grid; gap: 8px; }
+    .tram-data div { display: flex; flex-direction: column; gap: 2px; }
+    .tram-data span { font-size: 0.72rem; color: #94a3b8; }
+    .tram-steps { margin: 0; padding-left: 1.2em; display: flex; flex-direction: column; gap: 4px; }
+    .tram-warn { background: rgba(245,158,11,0.14); border: 1px solid rgba(245,158,11,0.5); border-radius: 8px; padding: 8px 10px; color: #fde68a; }
+    .tram-note { font-size: 0.74rem; color: #94a3b8; }
+    .rc-big { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 1.15rem; letter-spacing: 0.04em; color: #4ade80; }
+    .cee-list { display: flex; flex-direction: column; gap: 8px; }
+    .cee-row { display: grid; grid-template-columns: 1fr auto; gap: 6px 12px; background: #0f172a; border: 1px solid rgba(148,163,184,0.2); border-radius: 10px; padding: 10px; }
+    .cee-unit { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+    .cee-unit span { font-size: 0.76rem; color: #cbd5e1; }
+    .cee-unit .cee-rc { font-family: ui-monospace, Menlo, Consolas, monospace; color: #94a3b8; }
+    .cee-grades { display: flex; gap: 12px; }
+    .cee-grades > div { display: flex; align-items: center; gap: 6px; }
+    .cee-grades small { font-size: 0.68rem; color: #cbd5e1; line-height: 1.25; }
+    .cee-letter { display: inline-flex; align-items: center; justify-content: center; width: 30px; height: 30px; border-radius: 6px; font-weight: 900; font-size: 1.05rem; color: #111827; }
+    .cee-letter.na { background: #334155; color: #cbd5e1; }
+    .cee-date { grid-column: 1 / -1; font-size: 0.72rem; color: #94a3b8; }
+    @media (max-width: 768px) {
+      .cee-row { grid-template-columns: 1fr; }
     }
 
     .popup-grid-2 {
@@ -1039,8 +1069,10 @@
     .rc-link-green {
       color: #4ade80;
       font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-      font-size: 0.82rem;
+      font-size: 1.12rem;
+      letter-spacing: 0.04em;
       font-weight: 800;
+      min-width: 0;
       text-decoration: none;
       overflow: hidden;
       text-overflow: ellipsis;
@@ -1052,16 +1084,20 @@
     }
 
     .btn-copy-rc {
-      background: rgba(74, 222, 128, 0.16);
-      border: 1px solid rgba(74, 222, 128, 0.42);
-      color: #4ade80;
-      border-radius: 999px;
-      padding: 2px 9px;
-      font-size: 0.72rem;
+      font-family: inherit;
+      background: #14532d;
+      border: 1px solid #22c55e;
+      color: #f0fdf4;
+      border-radius: 10px;
+      padding: 7px 12px;
+      font-size: 0.8rem;
       font-weight: 800;
       cursor: pointer;
       flex-shrink: 0;
     }
+
+    .btn-copy-rc:hover { background: #166534; }
+    .btn-copy-rc.copied { background: #15803d; border-color: #4ade80; }
 
     .info-banner {
       border-radius: 12px;
@@ -2239,9 +2275,9 @@
 
       <div id="popupBodyContent" style="display:flex; flex-direction:column; gap:7px;">
         <div class="tramite-buttons-row">
-          <button type="button" class="btn-tramite btn-cert" id="btnCertEnergetico">⚡ Cert. Energético</button>
-          <button type="button" class="btn-tramite btn-pdf" id="btnInformePdf">📄 Informe PDF</button>
-          <button type="button" class="btn-tramite btn-nota" id="btnNotaSimple">🏛️ Nota Simple</button>
+          <button type="button" class="btn-tramite btn-cert" id="btnCertEnergetico"><span class="tram-ico">⚡</span><span class="tram-txt"><b>Certificado energético</b><small>Consultar registro</small></span></button>
+          <button type="button" class="btn-tramite btn-pdf" id="btnInformePdf"><span class="tram-ico">📄</span><span class="tram-txt"><b>Informe PDF</b><small>Descargar ficha</small></span></button>
+          <button type="button" class="btn-tramite btn-nota" id="btnNotaSimple"><span class="tram-ico">🏛️</span><span class="tram-txt"><b>Nota simple</b><small>Registro Propiedad</small></span></button>
         </div>
 
         <div class="cat-status" id="catStatus" role="status">
@@ -2260,7 +2296,7 @@
             >
               Pincha en el mapa
             </a>
-            <button type="button" class="btn-copy-rc" id="btnCopyRc">Copiar</button>
+            <button type="button" class="btn-copy-rc" id="btnCopyRc" aria-label="Copiar referencia catastral">📋 Copiar</button>
           </div>
         </div>
 
@@ -5227,31 +5263,12 @@
         setDataPopupVisible(true);
       });
 
-      document.getElementById("btnCopyRc")?.addEventListener("click", () => {
+      document.getElementById("btnCopyRc")?.addEventListener("click", (e) => {
         if (!state.rc) {
-          showToast("Pincha primero en una parcela para obtener su RC");
+          showToast("Pincha primero en una parcela para obtener su referencia catastral");
           return;
         }
-        const copyFallback = () => {
-          try {
-            const ta = document.createElement("textarea");
-            ta.value = state.rc;
-            ta.style.position = "fixed";
-            ta.style.opacity = "0";
-            document.body.appendChild(ta);
-            ta.select();
-            document.execCommand("copy");
-            ta.remove();
-          } catch (_) {}
-          showToast(`RC copiada: ${state.rc}`);
-        };
-        if (navigator.clipboard?.writeText) {
-          navigator.clipboard.writeText(state.rc)
-            .then(() => showToast(`RC copiada: ${state.rc}`))
-            .catch(() => copyFallback());
-        } else {
-          copyFallback();
-        }
+        copyText(state.rc, `Referencia catastral copiada: ${state.rc}`, e.currentTarget);
       });
 
       async function runDataSearch() {
@@ -5299,13 +5316,213 @@
         if (e.key === "Enter") runDataSearch();
       });
 
-      document.getElementById("btnNotaSimple")?.addEventListener("click", () => {
-        window.open("https://sede.registradores.org/site/invitado/propiedad/busqueda", "_blank", "noopener");
-      });
+      // =====================================================================
+      // TRÁMITES: CERTIFICADO ENERGÉTICO, NOTA SIMPLE E INFORME PDF
+      // =====================================================================
+      function copyText(text, okMsg, btn) {
+        const done = () => {
+          showToast(okMsg);
+          if (btn) {
+            const old = btn.dataset.label || btn.innerHTML;
+            btn.dataset.label = old;
+            btn.innerHTML = "✓ Copiada";
+            btn.classList.add("copied");
+            clearTimeout(btn._t);
+            btn._t = setTimeout(() => {
+              btn.innerHTML = old;
+              btn.classList.remove("copied");
+            }, 1600);
+          }
+        };
+        const fallback = () => {
+          try {
+            const ta = document.createElement("textarea");
+            ta.value = text;
+            ta.style.position = "fixed";
+            ta.style.opacity = "0";
+            document.body.appendChild(ta);
+            ta.select();
+            document.execCommand("copy");
+            ta.remove();
+          } catch (_) {}
+          done();
+        };
+        if (navigator.clipboard?.writeText) navigator.clipboard.writeText(text).then(done).catch(fallback);
+        else fallback();
+      }
 
-      document.getElementById("btnCertEnergetico")?.addEventListener("click", () => {
-        window.open("https://energia.serviciosmin.gob.es/registrocce/", "_blank", "noopener");
-      });
+      function openTramiteModal(html) {
+        const modal = document.getElementById("reportModal");
+        const box = document.getElementById("reportModalContent");
+        if (!modal || !box) return null;
+        box.innerHTML = html;
+        modal.classList.add("open");
+        box.querySelectorAll("[data-close-modal]").forEach((b) => b.addEventListener("click", () => modal.classList.remove("open")));
+        return box;
+      }
+      const modalHead = (title, sub) => `
+        <div class="tram-head">
+          <div><div class="tram-title">${title}</div>${sub ? `<div class="tram-sub">${sub}</div>` : ""}</div>
+          <button type="button" class="btn-mini-pill" data-close-modal aria-label="Cerrar">✕</button>
+        </div>`;
+
+      // ---------- Certificado de eficiencia energética ----------
+      // Cataluña publica su registro (ICAEN) en datos abiertos con la referencia catastral de cada certificado.
+      const CEE_CAT_API = "https://analisi.transparenciacatalunya.cat/resource/j6ii-t3w2.json";
+      const CEE_COLORS = { A: "#00a651", B: "#50b848", C: "#bed630", D: "#fff200", E: "#fdb913", F: "#f37021", G: "#ed1c24" };
+      const ceeBadge = (l) => (l && CEE_COLORS[l] ? `<span class="cee-letter" style="background:${CEE_COLORS[l]}">${esc(l)}</span>` : `<span class="cee-letter na">—</span>`);
+      const fmtNum = (v, d = 1) => (Number.isFinite(parseFloat(v)) ? fmtDec(parseFloat(v), d) : "—");
+
+      async function fetchCeeCatalonia(rc) {
+        const prefix = rc.slice(0, 14).replace(/[^0-9A-Z]/g, "");
+        const sel = "referencia_cadastral,adre_a,numero,escala,pis,porta,poblacio,qualificaci_de_consum_d,energia_prim_ria_no_renovable,qualificacio_d_emissions,emissions_de_co2,data_entrada,metres_cadastre,us_edifici,motiu_de_la_certificacio";
+        const url = `${CEE_CAT_API}?$select=${sel}&$where=${encodeURIComponent(`starts_with(referencia_cadastral,'${prefix}')`)}&$order=data_entrada%20DESC&$limit=200`;
+        return catFetch(url, { timeout: 15000, retries: 1 });
+      }
+
+      async function showCertificadoEnergetico() {
+        const rc = state.rc;
+        if (!rc) {
+          showToast("Pincha primero en una parcela para buscar su certificado energético");
+          return;
+        }
+        const lat = state.catastro?.parcel?.ref?.[0] ?? state.lat;
+        const lng = state.catastro?.parcel?.ref?.[1] ?? state.lng;
+        const ministry = `<a class="tram-link" href="https://www.miteco.gob.es/es/energia/eficiencia/certificacion-energetica.html" target="_blank" rel="noopener">Certificación energética (Ministerio) ↗</a>`;
+        if (!inCatalonia(lat, lng)) {
+          openTramiteModal(`${modalHead("⚡ Certificado de eficiencia energética", `Referencia ${esc(rc)}`)}
+            <div class="tram-card">
+              <p>Los certificados se inscriben en el <strong>registro de cada comunidad autónoma</strong>. Por ahora solo Cataluña publica su registro en abierto con la referencia catastral, así que en esta zona no se puede consultar automáticamente.</p>
+              <p>El certificado lo debe tener el propietario: es obligatorio para vender o alquilar y su etiqueta (A–G) debe aparecer en los anuncios.</p>
+              <div class="tram-actions">
+                <button type="button" class="tram-btn" id="btnCeeCopy">📋 Copiar referencia</button>
+                ${ministry}
+              </div>
+            </div>`);
+          document.getElementById("btnCeeCopy")?.addEventListener("click", (e) => copyText(rc, `RC copiada: ${rc}`, e.currentTarget));
+          return;
+        }
+        const box = openTramiteModal(`${modalHead("⚡ Certificado de eficiencia energética", `Registro de certificados de Cataluña (ICAEN) · referencia ${esc(rc)}`)}
+          <div class="tram-card" id="ceeBody">Buscando certificados registrados para esta finca…</div>`);
+        if (!box) return;
+        const body = document.getElementById("ceeBody");
+        try {
+          const rows = await fetchCeeCatalonia(rc);
+          if (!document.getElementById("ceeBody")) return;
+          // Último certificado de cada inmueble (la API viene ordenada del más reciente al más antiguo)
+          const latest = new Map();
+          rows.forEach((r) => {
+            const k = r.referencia_cadastral || `${r.pis}-${r.porta}`;
+            if (!latest.has(k)) latest.set(k, { ...r, history: [] });
+            else latest.get(k).history.push(r);
+          });
+          let list = [...latest.values()];
+          const exact = rc.length === 20 ? list.filter((r) => r.referencia_cadastral === rc) : [];
+          if (exact.length) list = exact;
+          if (!list.length) {
+            body.innerHTML = `<p><strong>No hay ningún certificado registrado</strong> para la referencia ${esc(rc.slice(0, 14))} en el registro de Cataluña.</p>
+              <p>Si el inmueble se vende o alquila, el propietario debe encargarlo a un técnico y registrarlo en el ICAEN.</p>
+              <div class="tram-actions">${ministry}</div>`;
+            return;
+          }
+          const unitLabel = (r) => [r.escala && `esc. ${r.escala}`, r.pis && `piso ${r.pis}`, r.porta && `puerta ${r.porta}`].filter(Boolean).join(" · ") || "Edificio / vivienda";
+          const date = (d) => (d ? new Date(d).toLocaleDateString("es-ES") : "—");
+          body.innerHTML = `
+            <p class="tram-sub">${list.length === 1 ? "Último certificado registrado" : `${list.length} inmuebles con certificado en esta finca${rc.length === 14 ? " (elige un inmueble en la lista de la ficha para ver solo el suyo)" : ""}`}. Fuente: datos abiertos de la Generalitat de Catalunya.</p>
+            <div class="cee-list">
+              ${list.slice(0, 60).map((r) => `
+                <div class="cee-row">
+                  <div class="cee-unit"><strong>${esc(unitLabel(r))}</strong><span>${esc([r.adre_a, r.numero].filter(Boolean).join(", "))}${r.metres_cadastre ? ` · ${esc(fmtNum(r.metres_cadastre, 0))} m²` : ""}</span><span class="cee-rc">${esc(r.referencia_cadastral || "")}</span></div>
+                  <div class="cee-grades">
+                    <div>${ceeBadge(r.qualificaci_de_consum_d)}<small>Consumo<br/>${esc(fmtNum(r.energia_prim_ria_no_renovable))} kWh/m²·año</small></div>
+                    <div>${ceeBadge(r.qualificacio_d_emissions)}<small>Emisiones<br/>${esc(fmtNum(r.emissions_de_co2))} kg CO₂/m²·año</small></div>
+                  </div>
+                  <div class="cee-date">Registrado el ${esc(date(r.data_entrada))}${r.history.length ? ` · ${r.history.length} certificado(s) anterior(es): ${r.history.map((h) => `${esc(h.qualificaci_de_consum_d || "—")} (${esc(new Date(h.data_entrada).getFullYear())})`).join(", ")}` : ""}</div>
+                </div>`).join("")}
+            </div>
+            <p class="tram-note">El registro público no incluye el documento firmado: para obtener una copia, pídesela al propietario o al técnico certificador.</p>`;
+        } catch (err) {
+          if (!document.getElementById("ceeBody")) return;
+          body.innerHTML = `<p>El registro de certificados no responde ahora mismo.</p><div class="tram-actions"><button type="button" class="tram-btn" id="btnCeeRetry">Reintentar</button>${ministry}</div>`;
+          document.getElementById("btnCeeRetry")?.addEventListener("click", showCertificadoEnergetico);
+        }
+      }
+
+      // ---------- Nota simple (Colegio de Registradores) ----------
+      const NOTA_SIMPLE_URL = "https://sede.registradores.org/sede/sede-corpme-web/registro-de-la-propiedad/publicidad/nota-simple-informativa";
+      function showNotaSimple() {
+        const rc = state.rc;
+        if (!rc) {
+          showToast("Pincha primero en una parcela para preparar la nota simple");
+          return;
+        }
+        const units = state.catastro?.units || [];
+        const needsUnit = rc.length === 14 && units.length > 1;
+        const dir = state.direccion && !/^Punto /.test(state.direccion) ? state.direccion : "";
+        openTramiteModal(`${modalHead("🏛️ Nota simple del Registro de la Propiedad", "Titularidad y cargas (hipotecas, embargos…) de la finca")}
+          <div class="tram-card">
+            <div class="tram-data">
+              <div><span>Referencia catastral</span><strong class="rc-big">${esc(rc)}</strong></div>
+              ${dir ? `<div><span>Dirección</span><strong>${esc(dir)}</strong></div>` : ""}
+              ${state.municipio ? `<div><span>Municipio</span><strong>${esc(state.municipio)}${state.provincia ? ` (${esc(state.provincia)})` : ""}</strong></div>` : ""}
+            </div>
+            ${needsUnit ? `<p class="tram-warn">Esta parcela tiene ${units.length} inmuebles. La nota simple es de una finca concreta: elige el piso o local en la lista "Inmuebles de la parcela" de la ficha para usar su referencia de 20 caracteres.</p>` : ""}
+            <ol class="tram-steps">
+              <li>Pulsa <strong>Copiar y abrir Registradores</strong>: se copia la referencia catastral y se abre la sede oficial.</li>
+              <li>Elige la búsqueda por <strong>referencia catastral</strong> y pégala.</li>
+              <li>Indica el motivo (interés legítimo), paga y descarga la nota en PDF. Es un servicio de pago del Colegio de Registradores; suele llegar en pocos minutos.</li>
+            </ol>
+            <div class="tram-actions">
+              <button type="button" class="tram-btn primary" id="btnNotaGo">📋 Copiar y abrir Registradores ↗</button>
+              <button type="button" class="tram-btn" id="btnNotaCopy">Solo copiar referencia</button>
+            </div>
+          </div>`);
+        document.getElementById("btnNotaCopy")?.addEventListener("click", (e) => copyText(rc, `RC copiada: ${rc}`, e.currentTarget));
+        document.getElementById("btnNotaGo")?.addEventListener("click", () => {
+          copyText(rc, `RC copiada: ${rc}. Pégala en la sede de Registradores`);
+          window.open(NOTA_SIMPLE_URL, "_blank", "noopener");
+        });
+      }
+
+      // ---------- Informe PDF: imprime solo el informe, en blanco y negro legible ----------
+      function printReport() {
+        const src = document.getElementById("reportModalContent");
+        if (!src) return;
+        const clone = src.cloneNode(true);
+        clone.querySelectorAll("button").forEach((b) => b.remove());
+        const frame = document.createElement("iframe");
+        frame.setAttribute("aria-hidden", "true");
+        frame.style.cssText = "position:fixed;right:0;bottom:0;width:0;height:0;border:0;";
+        document.body.appendChild(frame);
+        const doc = frame.contentDocument;
+        const fileName = `Informe Viviendia ${state.rc || ""}`.trim();
+        doc.open();
+        doc.write(`<!DOCTYPE html><html lang="es"><head><meta charset="utf-8"><title>${esc(fileName)}</title>
+          <style>
+            @page { size: A4; margin: 14mm; }
+            body { font-family: Inter, "Segoe UI", Arial, sans-serif; color: #111827; font-size: 10.5pt; margin: 0; }
+            * { background: transparent !important; color: #111827 !important; box-shadow: none !important; }
+            body > div > div { border: 1px solid #cbd5e1 !important; border-radius: 6px !important; padding: 8px 10px !important; margin-bottom: 8px; break-inside: avoid; }
+            body > div > div:first-child { border: 0 !important; border-bottom: 2px solid #6d28d9 !important; border-radius: 0 !important; }
+            div[style*="font-weight:800"], div[style*="font-weight:900"] { color: #4c1d95 !important; }
+            span[style*="color:#94a3b8"], div[style*="color:#94a3b8"] { color: #475569 !important; }
+            strong { font-weight: 700; }
+          </style></head><body><div>${clone.innerHTML}</div></body></html>`);
+        doc.close();
+        const go = () => {
+          try {
+            frame.contentWindow.focus();
+            frame.contentWindow.print();
+          } finally {
+            setTimeout(() => frame.remove(), 1500);
+          }
+        };
+        if (doc.readyState === "complete") setTimeout(go, 150);
+        else frame.onload = go;
+      }
+
+      document.getElementById("btnNotaSimple")?.addEventListener("click", showNotaSimple);
+      document.getElementById("btnCertEnergetico")?.addEventListener("click", showCertificadoEnergetico);
 
       document.getElementById("btnInformePdf")?.addEventListener("click", () => {
         const estPrice = document.getElementById("valEstimatedTotal")?.textContent || "Consultar";
@@ -5334,7 +5551,7 @@
               <div style="font-size:0.72rem;color:#94a3b8;">Generado el ${esc(new Date().toLocaleDateString("es-ES"))} · Datos de fuentes oficiales</div>
             </div>
             <div style="display:flex;gap:6px;">
-              <button type="button" class="btn-accent" id="btnPrintPdf">🖨️ Imprimir / PDF</button>
+              <button type="button" class="btn-accent" id="btnPrintPdf">⬇️ Guardar PDF</button>
               <button type="button" class="btn-mini-pill" id="btnCloseReport">✕</button>
             </div>
           </div>
@@ -5383,7 +5600,7 @@
         reportModal.classList.add("open");
 
         document.getElementById("btnCloseReport")?.addEventListener("click", () => reportModal.classList.remove("open"));
-        document.getElementById("btnPrintPdf")?.addEventListener("click", () => window.print());
+        document.getElementById("btnPrintPdf")?.addEventListener("click", printReport);
       });
 
       document.getElementById("reportModal")?.addEventListener("click", function (e) {
