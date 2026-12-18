@@ -1923,6 +1923,7 @@
     .layers-legend { display: flex; flex-wrap: wrap; gap: 4px 10px; font-size: 0.68rem; color: #cbd5e1; }
     .layers-legend[hidden] { display: none; }
     .data-extra-block[hidden] { display: none !important; }
+    .entorno-toggle { margin-left: auto; margin-right: 6px; font-size: 0.66rem; color: #94a3b8; font-weight: 600; display: inline-flex; align-items: center; gap: 4px; cursor: pointer; }
     .layers-legend .layers-group-title { flex-basis: 100%; }
     .layers-legend i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 4px; vertical-align: middle; }
     .ruler-kind-row { display: flex; gap: 6px; }
@@ -2193,11 +2194,19 @@
           <div class="layers-group-title">Valor tasado (€/m²)</div>
           <span><i style="background:#1e3a8a"></i>&lt; 1.000</span><span><i style="background:#2563eb"></i>1.000–1.500</span><span><i style="background:#0ea5e9"></i>1.500–2.000</span><span><i style="background:#22c55e"></i>2.000–2.500</span><span><i style="background:#eab308"></i>2.500–3.000</span><span><i style="background:#f97316"></i>3.000–4.000</span><span><i style="background:#dc2626"></i>&gt; 4.000</span>
         </div>
+        <div class="layers-legend" id="legendAlquiler" hidden>
+          <div class="layers-group-title">Alquiler, mediana (€/m² al mes)</div>
+          <span><i style="background:#1e3a8a"></i>&lt; 6</span><span><i style="background:#2563eb"></i>6–8</span><span><i style="background:#0ea5e9"></i>8–10</span><span><i style="background:#22c55e"></i>10–12</span><span><i style="background:#eab308"></i>12–14</span><span><i style="background:#f97316"></i>14–17</span><span><i style="background:#dc2626"></i>&gt; 17</span>
+          <div class="layers-group-title" id="legendAlquilerZoom">Acércate al mapa para ver las secciones censales.</div>
+        </div>
+        <div class="layers-legend" id="legendRuido" hidden>
+          <div class="layers-group-title">Ruido Lden (día-tarde-noche). En España solo hay datos de algunas ciudades y grandes ejes.</div>
+        </div>
         <label class="layers-field">
           <span>Opacidad de las capas</span>
           <input type="range" id="rngLayersOpacity" min="20" max="100" step="5" value="70" />
         </label>
-        <div class="layers-hint">Fuentes: IGN, MITECO/IDEE (SNCZI), CSN (radón), Ministerio de Vivienda (valor tasado), FEGA (SIGPAC) y Diputació de Barcelona (MUC y espacios protegidos de Cataluña).</div>
+        <div class="layers-hint">Fuentes: IGN, MITECO/IDEE (SNCZI), CSN (radón), Ministerio de Vivienda (valor tasado y alquiler), Agencia Europea de Medio Ambiente (ruido), FEGA (SIGPAC) y Diputació de Barcelona (MUC y espacios protegidos de Cataluña).</div>
       </div>
     </aside>
 
@@ -2351,6 +2360,17 @@
           </div>
           <div class="afecciones-list" id="marketList">
             <div class="afeccion-row muted">Pincha en el mapa para ver el precio medio de la zona.</div>
+          </div>
+        </div>
+
+        <div class="data-extra-block" id="entornoBlock">
+          <div class="data-extra-heading">
+            <span>Servicios cercanos</span>
+            <label class="entorno-toggle"><input type="checkbox" id="chkShowPois" checked /> en el mapa</label>
+            <span class="mini-pill-tag" id="entornoBadge">—</span>
+          </div>
+          <div class="afecciones-list" id="entornoList">
+            <div class="afeccion-row muted">Pincha en el mapa para ver colegios, transporte, salud y comercios cercanos.</div>
           </div>
         </div>
 
@@ -2946,8 +2966,10 @@
           });
           if (targetMarker && mainMap.hasLayer(targetMarker)) mainMap.removeLayer(targetMarker);
           if (mainMap.hasLayer(parcelLayer)) mainMap.removeLayer(parcelLayer);
+          if (state.poiLayer && mainMap.hasLayer(state.poiLayer)) mainMap.removeLayer(state.poiLayer);
         } else {
           if (!mainMap.hasLayer(parcelLayer)) parcelLayer.addTo(mainMap);
+          if (state.poiLayer && document.getElementById("chkShowPois")?.checked !== false && !mainMap.hasLayer(state.poiLayer)) state.poiLayer.addTo(mainMap);
           if (mainMap.hasLayer(listingsLayerGroup)) mainMap.removeLayer(listingsLayerGroup);
           if (state.rulerActive && !mainMap.hasLayer(rulerLayerGroup)) {
             rulerLayerGroup.addTo(mainMap);
@@ -4882,6 +4904,7 @@
         resetCatastroPanel();
         resetAfecciones();
         resetMarket();
+        resetEntorno();
         state.valSup = null;
         state.rc = "";
         state.catastro = null;
@@ -4963,6 +4986,8 @@
           setText("pubUsoSup", (cat.units.length === 1 ? cat.units[0].uso : building?.use) || cat.units[0]?.uso || "—");
 
           const nUnits = building?.units ?? cat.units.length;
+          // Vivienda unifamiliar: edificio con una sola vivienda (para elegir el alquiler de casas o de pisos)
+          cat.singleFamily = building?.dwellings === 1 || (nUnits === 1 && /residencial|vivienda/i.test(cat.units[0]?.uso || ""));
           setText("pubUnits", `${fmtInt(nUnits)} ${nUnits === 1 ? "inmueble" : "inmuebles"}${building?.dwellings ? ` · ${fmtInt(building.dwellings)} ${building.dwellings === 1 ? "vivienda" : "viviendas"}` : ""}`);
           const floors = [];
           if (building?.floorsAbove) floors.push(`${building.floorsAbove} sobre rasante`);
@@ -5008,6 +5033,7 @@
             syncDataTools();
             loadAfecciones(afPoint[0], afPoint[1]);
             loadMarket(afPoint[0], afPoint[1]);
+            loadEntorno(afPoint[0], afPoint[1]);
           }
         }
       }
@@ -5224,6 +5250,8 @@
         const line = (k, v) => `<div><span style="color:#94a3b8;">${esc(k)}:</span> <strong>${esc(v || "—")}</strong></div>`;
         const txt = (id) => document.getElementById(id)?.textContent?.trim() || "—";
         const af = state.afecciones;
+        const refLat = cat?.parcel?.ref?.[0] ?? state.lat;
+        const sameSpot = (o) => o && Math.abs(o.lat - refLat) < 0.01;
         const afHtml = af && Math.abs(af.lat - (cat?.parcel?.ref?.[0] ?? state.lat)) < 0.01
           ? af.rows.map(([k, v]) => line(k, v)).join("")
           : `<div style="color:#94a3b8;">Afecciones aún no consultadas para este punto.</div>`;
@@ -5267,6 +5295,16 @@
           <div style="${box}">
             <div style="font-weight:800;color:#67e8f9;">Urbanismo</div>
             ${urbHtml}
+          </div>
+          <div style="${box}">
+            <div style="font-weight:800;color:#67e8f9;">Mercado: venta y alquiler</div>
+            ${sameSpot(state.marketReport) && state.marketReport.rows.length ? state.marketReport.rows.map(([k, v]) => line(k, v)).join("") : `<div style="color:#94a3b8;">Sin datos de mercado para este punto.</div>`}
+            <div style="font-size:0.72rem;color:#94a3b8;">Fuentes: Ministerio de Vivienda (valor tasado y SERPAVI). Valores orientativos.</div>
+          </div>
+          <div style="${box}">
+            <div style="font-weight:800;color:#67e8f9;">Servicios cercanos</div>
+            ${sameSpot(state.entorno) && state.entorno.rows.length ? state.entorno.rows.map(([k, v]) => line(k, v)).join("") : `<div style="color:#94a3b8;">Sin datos de servicios cercanos para este punto.</div>`}
+            <div style="font-size:0.72rem;color:#94a3b8;">Fuente: © colaboradores de OpenStreetMap.</div>
           </div>
           <div style="background:rgba(192,132,252,0.14);border:1px solid rgba(192,132,252,0.45);border-radius:12px;padding:12px;">
             <div style="font-size:0.75rem;color:#e9d5ff;font-weight:700;">Valoración orientativa (estimación de Viviendia, no oficial)</div>
@@ -5413,6 +5451,10 @@
         { key: "inund_t500", group: "Riesgos", label: "Inundable fluvial · 500 años", note: "Baja probabilidad", color: "#93c5fd", make: () => wmsOverlay(IDEE_INUNDACIONES, "NZ.Flood.FluvialT500", { attribution: "© MITECO SNCZI" }) },
         { key: "inund_mar", group: "Riesgos", label: "Inundación costera · 100 años", note: "Marina", color: "#0891b2", make: () => wmsOverlay(IDEE_INUNDACIONES, "NZ.Flood.MarinaT100", { attribution: "© MITECO SNCZI" }) },
         { key: "radon", group: "Riesgos", label: "Potencial de radón", note: "CSN · percentil 90 en edificios", color: "#e4572e", make: () => new RadonLayer() },
+        { key: "ruido_road", group: "Ruido (mapa europeo, cobertura parcial)", label: "Ruido del tráfico (Lden)", note: "Carreteras y calles · Agencia Europea de Medio Ambiente", color: "#dc2626", make: () => new NoiseLayer("road", { pane: "thematicPane", maxZoom: 20, attribution: "Ruido © EEA" }) },
+        { key: "ruido_rail", group: "Ruido (mapa europeo, cobertura parcial)", label: "Ruido del ferrocarril (Lden)", note: "Agencia Europea de Medio Ambiente", color: "#b91c1c", make: () => new NoiseLayer("rail", { pane: "thematicPane", maxZoom: 20, attribution: "Ruido © EEA" }) },
+        { key: "ruido_air", group: "Ruido (mapa europeo, cobertura parcial)", label: "Ruido de aeropuertos (Lden)", note: "Agencia Europea de Medio Ambiente", color: "#7f1d1d", make: () => new NoiseLayer("air", { pane: "thematicPane", maxZoom: 20, attribution: "Ruido © EEA" }) },
+        { key: "alquiler", group: "Mercado", label: "Precio del alquiler (€/m²/mes)", note: "Índice del Ministerio por sección censal · visible al acercarte", color: "#0ea5e9", make: () => new RentLayer() },
         { key: "precio", group: "Mercado", label: "Precio de la vivienda (€/m²)", note: "Valor tasado · municipios > 25.000 hab. y provincias", color: "#f97316", make: () => new PriceLayer() },
         { key: "natura", group: "Medio natural (Cataluña)", label: "Red Natura 2000", note: "ZEC y ZEPA", color: "#16a34a", make: () => new ArcGisExportLayer(DIBA_SITAC, "8", { pane: "thematicPane", maxZoom: 20, attribution: "© Diputació de Barcelona · Generalitat" }) },
         { key: "pein", group: "Medio natural (Cataluña)", label: "Espacios PEIN", note: "Plan de espacios de interés natural", color: "#65a30d", make: () => new ArcGisExportLayer(DIBA_SITAC, "7", { pane: "thematicPane", maxZoom: 20, attribution: "© Diputació de Barcelona · Generalitat" }) },
@@ -5454,6 +5496,8 @@
         state.dataLayers[key] = Boolean(on);
         if (key === "radon") document.getElementById("legendRadon").hidden = !on;
         if (key === "precio") document.getElementById("legendPrecio").hidden = !on;
+        if (key === "alquiler") document.getElementById("legendAlquiler").hidden = !on;
+        if (key.startsWith("ruido_")) document.getElementById("legendRuido").hidden = !THEMATIC_LAYERS.some((d) => d.key.startsWith("ruido_") && (d.key === key ? on : state.dataLayers[d.key]));
         if (state.mode === "data") {
           if (on && !mainMap.hasLayer(lyr)) lyr.addTo(mainMap);
           if (!on && mainMap.hasLayer(lyr)) mainMap.removeLayer(lyr);
@@ -5652,13 +5696,15 @@
         state.afecciones = null;
 
         const cat = inCatalonia(lat, lng);
-        const [fluv, mar, sigpac, elev, diba, radon] = await Promise.allSettled([
+        const [fluv, mar, sigpac, elev, diba, radon, cteRadon, noise] = await Promise.allSettled([
           checkFlood(lat, lng, "fluvial"),
           checkFlood(lat, lng, "marina"),
           checkSigpac(lat, lng),
           checkElevation(lat, lng),
           cat ? checkDiba(lat, lng) : Promise.resolve(null),
-          radonAt(lat, lng)
+          radonAt(lat, lng),
+          radonCteAt(lat, lng),
+          noiseAt(lat, lng)
         ]);
         if (stale()) return;
 
@@ -5681,17 +5727,42 @@
           summary.rows.push(["Inundable (costa)", t.html.replace(/<[^>]+>/g, "")]);
         } else html += afRow("Inundable (costa)", na, "na");
 
+        const cte = cteRadon.status === "fulfilled" && cteRadon.value?.known ? cteRadon.value : null;
+        if (cte) {
+          if (cte.zone === 2) warnings++;
+          const where = cte.name ? ` (${cte.name})` : "";
+          html += afRow("Radón · zona CTE", `<strong>${esc(cte.zone ? `Zona ${cte.zone === 2 ? "II" : "I"}` : "Sin zona")}</strong>${esc(where)} · ${esc(CTE_RADON_TEXT[cte.zone].replace(/^[^:]+: /, ""))}`, cte.zone === 2 ? "yes" : cte.zone === 0 ? "no" : "");
+          summary.rows.push(["Radón · zona CTE", `${CTE_RADON_TEXT[cte.zone]}${where}`]);
+        } else {
+          html += afRow("Radón · zona CTE", cteRadon.status === "fulfilled" ? "Municipio no identificado: pincha dentro de una parcela" : na, "na");
+        }
         if (radon.status === "fulfilled" && RADON_CATS[radon.value]) {
           const rc = RADON_CATS[radon.value];
-          const high = radon.value >= 4;
-          if (high) warnings++;
-          const txt = `${rc.level} · ${rc.range}${radon.value >= 2 ? " · el CTE (DB HS-6) puede exigir protección frente al radón" : ""}`;
-          html += afRow("Radón (CSN)", esc(txt), high ? "yes" : radon.value <= 1 ? "no" : "");
-          summary.rows.push(["Radón (CSN)", txt]);
-          setText("pubRadonText", `Potencial ${rc.level.toLowerCase()} (${rc.range}, percentil 90). Orientativo: la zona I / II del CTE se fija por municipio (Apéndice B del DB HS-6).`);
+          const txt = `${rc.level} · ${rc.range} (percentil 90 de las medidas en edificios)`;
+          html += afRow("Potencial de radón (CSN)", esc(txt), radon.value >= 4 ? "yes" : radon.value <= 1 ? "no" : "");
+          summary.rows.push(["Potencial de radón (CSN)", txt]);
         } else {
-          html += afRow("Radón (CSN)", radon.status === "fulfilled" ? "Sin dato en este punto" : `<span>No disponible ahora mismo</span>`, "na");
+          html += afRow("Potencial de radón (CSN)", radon.status === "fulfilled" ? "Sin dato en este punto" : na, "na");
         }
+        {
+          const rc = radon.status === "fulfilled" ? RADON_CATS[radon.value] : null;
+          const pot = rc ? ` Potencial del terreno: ${rc.level.toLowerCase()} (${rc.range}).` : "";
+          setText("pubRadonText", cte
+            ? `${CTE_RADON_TEXT[cte.zone]}${cte.name ? ` · ${cte.name}` : ""}.${pot}`
+            : rc ? `Potencial ${rc.level.toLowerCase()} (${rc.range}). La zona I / II del CTE depende del municipio.` : "Verificar nivel municipal (Zona I / Zona II) en el Apéndice B del DB HS-6");
+        }
+
+        if (noise.status === "fulfilled") {
+          const hits = noise.value;
+          if (hits.length) {
+            if (hits[0].v >= 3) warnings++;
+            const txt = hits.map((h) => `${NOISE_BANDS[h.v]} (${NOISE_SOURCES[h.s]})`).join(" · ");
+            html += afRow("Ruido (Lden)", esc(txt), hits[0].v >= 3 ? "yes" : "");
+            summary.rows.push(["Ruido (Lden)", txt]);
+          } else {
+            html += afRow("Ruido (Lden)", "Por debajo de 55 dB o sin datos en el mapa europeo (en España solo cubre algunas ciudades y grandes ejes)", "na");
+          }
+        } else html += afRow("Ruido (Lden)", na, "na");
 
         if (cat) {
           if (diba.status === "fulfilled" && diba.value) {
@@ -6083,6 +6154,13 @@
           const p = String(cat.del).padStart(2, "0");
           return { prov: p, muni: p + String(cat.mun).padStart(3, "0"), name: titleCase(cat.municipio) };
         }
+        // Sin Catastro: el código de la sección censal (índice de alquiler) empieza por el código INE del municipio
+        const sec = await rentSectionAt(lat, lng).catch(() => null);
+        if (sec?.c) {
+          const alq = await fetchJsonCached(`${DATA_BASE}alquiler.json`).catch(() => null);
+          const code = sec.c.slice(0, 5);
+          return { prov: code.slice(0, 2), muni: code, name: alq?.muni?.[code]?.n || "" };
+        }
         const data = await fetchJsonCached(`${DATA_BASE}precios_mapa.json`, 30000);
         const hits = (data.features || []).filter((f) => pointInGeometry(f.geometry, lng, lat));
         const m = hits.find((f) => f.properties.m);
@@ -6095,6 +6173,7 @@
       function resetMarket() {
         marketSeq++;
         state.market = null;
+        state.marketReport = null;
         const list = document.getElementById("marketList");
         if (list) list.innerHTML = `<div class="afeccion-row muted">Esperando los datos de la parcela...</div>`;
         setText("marketBadge", "…");
@@ -6131,7 +6210,7 @@
             if (zone.yoy != null) html += afRow("Variación anual", esc(fmtPct(zone.yoy)), zone.yoy >= 0 ? "" : "no");
             if (!muni) html += `<div class="afeccion-row muted">El Ministerio solo publica el dato municipal para municipios de más de 25.000 habitantes; aquí se usa la media de la provincia.</div>`;
           }
-          state.market = zone ? { price: zone.price, label: zone.label, period: precios.periodo } : null;
+          state.market = zone ? { price: zone.price, label: zone.label, period: precios.periodo, lat, lng } : null;
           if (zone) {
             const calcPm2 = document.getElementById("calcPrecioM2");
             if (calcPm2) calcPm2.value = Math.round(zone.price);
@@ -6142,6 +6221,10 @@
               html += afRow("Valor aproximado", `<strong>${esc(fmtEur(Math.round(v / 1000) * 1000))}</strong> (${esc(fmtEur(Math.round(v * 0.9 / 1000) * 1000))} – ${esc(fmtEur(Math.round(v * 1.1 / 1000) * 1000))}) · ${esc(fmtInt(Math.round(sup)))} m² × ${esc(fmtEur(zone.price))}/m²`);
             }
           }
+          const valorAprox = zone && state.valSup > 0 ? state.valSup * zone.price : 0;
+          const rent = await rentRows(lat, lng, codes, valorAprox).catch(() => null);
+          if (seq !== marketSeq) return;
+          if (rent) html += rent.html;
           const r = codes.muni && renta?.muni?.[codes.muni];
           if (r) {
             const vsEs = renta.nac?.h ? Math.round((r[0] / renta.nac.h - 1) * 100) : null;
@@ -6154,12 +6237,322 @@
           html += `<div class="afeccion-row muted">Valor tasado: Ministerio de Vivienda y Agenda Urbana, ${esc(precios.periodo)}. Es una media de tasaciones, no el precio de un inmueble concreto: el valor aproximado es orientativo.</div>`;
           list.innerHTML = html;
           setText("marketBadge", zone ? `${fmtEur(zone.price)}/m²` : "—");
+          state.marketReport = { lat, lng, rows: [...(zone ? [["Valor tasado medio", `${fmtEur(zone.price)}/m² · ${zone.label}`]] : []), ...(rent?.report || [])] };
         } catch (err) {
           if (seq !== marketSeq) return;
           list.innerHTML = afRow("Precio de la zona", "No disponible ahora mismo", "na");
           setText("marketBadge", "—");
         }
       }
+
+      // =====================================================================
+      // 7d. ALQUILER (SERPAVI), ZONA DE RADÓN DEL CTE, RUIDO (EEA) Y SERVICIOS CERCANOS (OSM)
+      // =====================================================================
+      const fmtDec = (n, d = 1) => Number(n).toLocaleString("es-ES", { minimumFractionDigits: d, maximumFractionDigits: d });
+      const fmtRent = (n) => `${fmtDec(n, 1)} €/m²/mes`;
+
+      // ---------- Alquiler: índice de referencia del Ministerio por sección censal ----------
+      const RENT_CELL = 0.25;
+      const RENT_MIN_ZOOM = 12;
+      const RENT_BINS = [
+        [6, "#1e3a8a"], [8, "#2563eb"], [10, "#0ea5e9"], [12, "#22c55e"], [14, "#eab308"], [17, "#f97316"], [Infinity, "#dc2626"]
+      ];
+      const rentColor = (v) => (v == null ? "#64748b" : RENT_BINS.find(([max]) => v < max)[1]);
+      const rentIndexPromise = () => fetchJsonCached(`${DATA_BASE}alquiler/index.json`).then((d) => new Set(d.cells.map(([i, j]) => `${i}_${j}`)));
+      const rentCellKey = (lat, lng) => `${Math.floor(lng / RENT_CELL)}_${Math.floor(lat / RENT_CELL)}`;
+
+      async function rentSectionAt(lat, lng) {
+        const index = await rentIndexPromise();
+        // Una sección puede estar guardada en la tesela vecina (se asigna por su punto interior)
+        const keys = [];
+        for (const dx of [0, -1, 1]) for (const dy of [0, -1, 1]) keys.push(rentCellKey(lat + dy * RENT_CELL, lng + dx * RENT_CELL));
+        for (const key of keys) {
+          if (!index.has(key)) continue;
+          const data = await fetchJsonCached(`${DATA_BASE}alquiler/${key}.json`);
+          const f = (data.features || []).find((ft) => pointInGeometry(ft.geometry, lng, lat));
+          if (f) return f.properties;
+        }
+        return null;
+      }
+
+      function rentTooltip(p) {
+        const parts = [];
+        if (p.vc != null) parts.push(`Pisos: <strong>${esc(fmtRent(p.vc))}</strong>${p.mc ? ` · ${esc(fmtEur(p.mc))}/mes` : ""}`);
+        if (p.vu != null) parts.push(`Casas: <strong>${esc(fmtRent(p.vu))}</strong>${p.mu ? ` · ${esc(fmtEur(p.mu))}/mes` : ""}`);
+        return `<strong>Sección censal ${esc(p.c)}</strong><br/>${parts.join("<br/>")}<br/><span style="opacity:.7">Mediana ${esc(String(p.y))} · Ministerio de Vivienda</span>`;
+      }
+
+      const RentLayer = L.Layer.extend({
+        initialize() {
+          this._opacity = thematicOpacity;
+          this._cells = new Map();
+          this._renderer = L.canvas({ pane: "thematicPane", padding: 0.3 });
+        },
+        onAdd(map) {
+          this._group = L.layerGroup().addTo(map);
+          map.on("moveend", this._update, this);
+          this._update();
+        },
+        onRemove(map) {
+          map.off("moveend", this._update, this);
+          map.removeLayer(this._group);
+          this._cells.clear();
+        },
+        getAttribution() {
+          return "Alquiler © Ministerio de Vivienda (SERPAVI)";
+        },
+        _style(f) {
+          const v = f.properties.vc ?? f.properties.vu;
+          return { color: "#f8fafc", weight: 0.4, opacity: this._opacity * 0.6, fillColor: rentColor(v), fillOpacity: this._opacity * 0.7 };
+        },
+        setOpacity(o) {
+          this._opacity = o;
+          this._group?.eachLayer((l) => l.setStyle?.((f) => this._style(f)));
+        },
+        async _update() {
+          const map = this._map;
+          if (!map) return;
+          const hint = document.getElementById("legendAlquilerZoom");
+          if (map.getZoom() < RENT_MIN_ZOOM) {
+            if (hint) hint.hidden = false;
+            this._cells.forEach((l) => this._group.removeLayer(l));
+            this._cells.clear();
+            return;
+          }
+          if (hint) hint.hidden = true;
+          const index = await rentIndexPromise().catch(() => null);
+          if (!index || !this._map) return;
+          const b = map.getBounds().pad(0.15);
+          const wanted = new Set();
+          for (let i = Math.floor(b.getWest() / RENT_CELL) - 1; i <= Math.floor(b.getEast() / RENT_CELL); i++) {
+            for (let j = Math.floor(b.getSouth() / RENT_CELL) - 1; j <= Math.floor(b.getNorth() / RENT_CELL); j++) {
+              if (index.has(`${i}_${j}`)) wanted.add(`${i}_${j}`);
+            }
+          }
+          this._cells.forEach((l, k) => {
+            if (!wanted.has(k)) {
+              this._group.removeLayer(l);
+              this._cells.delete(k);
+            }
+          });
+          [...wanted].slice(0, 12).forEach(async (k) => {
+            if (this._cells.has(k)) return;
+            this._cells.set(k, L.layerGroup());
+            try {
+              const data = await fetchJsonCached(`${DATA_BASE}alquiler/${k}.json`, 30000);
+              if (!this._map || !this._cells.has(k)) return;
+              const lyr = L.geoJSON(data, {
+                renderer: this._renderer,
+                style: (f) => this._style(f),
+                onEachFeature: (f, l) => l.bindTooltip(rentTooltip(f.properties), { sticky: true })
+              }).addTo(this._group);
+              this._cells.set(k, lyr);
+            } catch (_) {
+              this._cells.delete(k);
+            }
+          });
+        }
+      });
+
+      // Filas de alquiler para el bloque "Precio de la zona" (devuelve HTML y datos para el informe)
+      async function rentRows(lat, lng, codes, valorAprox) {
+        const [sec, alq] = await Promise.all([
+          rentSectionAt(lat, lng).catch(() => null),
+          fetchJsonCached(`${DATA_BASE}alquiler.json`).catch(() => null)
+        ]);
+        const muni = codes?.muni && alq?.muni?.[codes.muni];
+        const prov = codes?.prov && alq?.prov?.[codes.prov];
+        const src = sec?.vc != null || sec?.vu != null
+          ? { d: sec, label: "sección censal" }
+          : muni ? { d: muni, label: `municipio de ${muni.n}` } : prov ? { d: prov, label: `provincia de ${prov.n}` } : null;
+        if (!src) return { html: afRow("Alquiler (Ministerio)", "Sin dato de alquiler en esta zona (País Vasco y Navarra no están en el índice estatal)", "na"), report: [] };
+        const d = src.d;
+        let html = "";
+        const report = [];
+        if (d.vc != null) {
+          const range = d.p25 != null && d.p75 != null ? ` (la mitad central entre ${fmtDec(d.p25)} y ${fmtDec(d.p75)})` : "";
+          html += afRow("Alquiler pisos", `<strong>${esc(fmtRent(d.vc))}</strong>${esc(range)} · ${esc(src.label)} · ${esc(String(d.y))}`);
+          report.push(["Alquiler pisos", `${fmtRent(d.vc)} · ${src.label} · ${d.y}`]);
+        }
+        if (d.vu != null) {
+          html += afRow("Alquiler casas", `<strong>${esc(fmtRent(d.vu))}</strong> · ${esc(src.label)}`);
+          report.push(["Alquiler casas", fmtRent(d.vu)]);
+        }
+        const monthly = [d.mc ? `pisos ${fmtEur(d.mc)}` : "", d.mu ? `casas ${fmtEur(d.mu)}` : ""].filter(Boolean);
+        if (monthly.length) html += afRow("Renta mensual típica", esc(monthly.join(" · ")));
+        if (d.vc != null && d.prev) {
+          const yoy = Math.round((d.vc / d.prev - 1) * 1000) / 10;
+          html += afRow("Variación del alquiler", `${esc(fmtPct(yoy))} respecto a ${esc(String(d.y - 1))}`, yoy >= 0 ? "" : "no");
+        }
+        if (src.label === "sección censal" && muni?.vc != null && d.vc != null) {
+          html += afRow("Media del municipio", `${esc(fmtRent(muni.vc))} (${esc(muni.n)})`);
+        }
+        const house = Boolean(state.catastro?.singleFamily);
+        const rate = house ? d.vu ?? d.vc : d.vc ?? d.vu;
+        const sup = state.valSup;
+        if (rate && sup > 0) {
+          const monthlyEst = sup * rate;
+          const kind = rate === d.vu && d.vu != null ? "casas" : "pisos";
+          html += afRow("Alquiler estimado", `<strong>${esc(fmtEur(Math.round(monthlyEst / 10) * 10))}/mes</strong> · ${esc(fmtInt(Math.round(sup)))} m² × ${esc(fmtDec(rate))} €/m² (${kind})`);
+          report.push(["Alquiler estimado", `${fmtEur(Math.round(monthlyEst / 10) * 10)}/mes`]);
+          if (valorAprox > 0) {
+            const yieldPct = Math.round(((monthlyEst * 12) / valorAprox) * 1000) / 10;
+            html += afRow("Rentabilidad bruta", `${esc(fmtDec(yieldPct))} % anual (alquiler estimado / valor aproximado)`);
+            report.push(["Rentabilidad bruta", `${fmtDec(yieldPct)} %`]);
+          }
+        }
+        html += `<div class="afeccion-row muted">Alquiler: índice de referencia del Ministerio de Vivienda (SERPAVI), mediana de los contratos de vivienda habitual declarados a Hacienda en ${esc(String(d.y))}.</div>`;
+        return { html, report };
+      }
+
+      // ---------- Radón: zona oficial del CTE (DB HS-6, Apéndice B) por municipio ----------
+      async function radonCteAt(lat, lng) {
+        const [codes, cte] = await Promise.all([zoneCodes(lat, lng), fetchJsonCached(`${DATA_BASE}radon_cte.json`)]);
+        if (!codes?.muni) return { known: false };
+        return { known: true, zone: cte.muni[codes.muni] || 0, name: codes.name || "" };
+      }
+      const CTE_RADON_TEXT = {
+        0: "Sin zona: el municipio no está en el Apéndice B, el CTE no exige medidas específicas",
+        1: "Zona I: en obra nueva y algunas reformas el CTE exige una barrera de protección frente al radón",
+        2: "Zona II: el CTE exige barrera de protección y además un espacio de contención ventilado o un sistema de despresurización del terreno"
+      };
+
+      // ---------- Ruido: mapas estratégicos de ruido (Agencia Europea de Medio Ambiente) ----------
+      const EEA_NOISE = "https://noise.discomap.eea.europa.eu/arcgis/rest/services/noiseStoryMap";
+      const NOISE_SOURCES = { road: "tráfico", rail: "ferrocarril", air: "aeropuertos", ind: "industria" };
+      const NOISE_BANDS = { 1: "55–59 dB", 2: "60–64 dB", 3: "65–69 dB", 4: "70–74 dB", 5: "≥ 75 dB" };
+      const NoiseLayer = L.TileLayer.extend({
+        initialize(source, options) {
+          this._source = source;
+          L.TileLayer.prototype.initialize.call(this, "", options);
+        },
+        getTileUrl(coords) {
+          const size = this.getTileSize();
+          const nwPoint = coords.scaleBy(size);
+          const nw = L.CRS.EPSG3857.project(this._map.unproject(nwPoint, coords.z));
+          const se = L.CRS.EPSG3857.project(this._map.unproject(nwPoint.add(size), coords.z));
+          const bbox = [nw.x, se.y, se.x, nw.y].map((v) => v.toFixed(2)).join(",");
+          return `${EEA_NOISE}/NoiseContours_${this._source}_lden/ImageServer/exportImage?bbox=${bbox}&bboxSR=3857&imageSR=3857&size=${size.x},${size.y}&format=png32&transparent=true&f=image`;
+        }
+      });
+      async function noiseAt(lat, lng) {
+        const geom = encodeURIComponent(JSON.stringify({ x: lng, y: lat, spatialReference: { wkid: 4326 } }));
+        const res = await Promise.allSettled(Object.keys(NOISE_SOURCES).map((s) =>
+          catFetch(`${EEA_NOISE}/NoiseContours_${s}_lden/ImageServer/identify?f=json&geometryType=esriGeometryPoint&geometry=${geom}&returnGeometry=false&returnCatalogItems=false`, { timeout: 12000, retries: 1 })
+            .then((d) => ({ s, v: parseInt(d?.value, 10) }))
+        ));
+        const ok = res.filter((r) => r.status === "fulfilled").map((r) => r.value);
+        if (!ok.length) throw new Error("EEA no responde");
+        return ok.filter((r) => Number.isFinite(r.v) && NOISE_BANDS[r.v]).sort((a, b) => b.v - a.v);
+      }
+
+      // ---------- Servicios cercanos (OpenStreetMap, Overpass) ----------
+      const OVERPASS_URLS = ["https://overpass-api.de/api/interpreter", "https://overpass.kumi.systems/api/interpreter"];
+      const POI_CATS = [
+        { key: "edu", label: "Colegios", icon: "🎓", color: "#a855f7", r: 1500, test: (t) => /^(school|kindergarten)$/.test(t.amenity) },
+        { key: "uni", label: "Universidad / FP", icon: "🏫", color: "#7c3aed", r: 3000, test: (t) => /^(college|university)$/.test(t.amenity) },
+        { key: "salud", label: "Salud", icon: "🏥", color: "#ef4444", r: 2000, test: (t) => /^(hospital|clinic|doctors)$/.test(t.amenity) || t.healthcare === "centre" },
+        { key: "farmacia", label: "Farmacias", icon: "💊", color: "#22c55e", r: 1500, test: (t) => t.amenity === "pharmacy" },
+        { key: "tren", label: "Tren / metro / tranvía", icon: "🚆", color: "#0ea5e9", r: 2000, test: (t) => /^(station|halt|tram_stop)$/.test(t.railway) || t.station === "subway" || (t.public_transport === "station" && t.railway) },
+        { key: "bus", label: "Paradas de bus", icon: "🚌", color: "#38bdf8", r: 600, test: (t) => t.highway === "bus_stop" },
+        { key: "super", label: "Supermercados", icon: "🛒", color: "#f59e0b", r: 1500, test: (t) => /^(supermarket|convenience)$/.test(t.shop) },
+        { key: "parque", label: "Parques y deporte", icon: "🌳", color: "#16a34a", r: 1000, test: (t) => /^(park|playground|sports_centre)$/.test(t.leisure) }
+      ];
+      function overpassQuery(lat, lng) {
+        const at = (r) => `(around:${r},${lat.toFixed(5)},${lng.toFixed(5)})`;
+        return `[out:json][timeout:20];(` +
+          `nwr${at(1500)}[amenity~"^(school|kindergarten|pharmacy)$"];` +
+          `nwr${at(3000)}[amenity~"^(college|university)$"];` +
+          `nwr${at(2000)}[amenity~"^(hospital|clinic|doctors)$"];nwr${at(2000)}[healthcare=centre];` +
+          `nwr${at(2000)}[railway~"^(station|halt|tram_stop)$"];nwr${at(2000)}[station=subway];` +
+          `node${at(600)}[highway=bus_stop];` +
+          `nwr${at(1500)}[shop~"^(supermarket|convenience)$"];` +
+          `nwr${at(1000)}[leisure~"^(park|playground|sports_centre)$"];` +
+          `);out center tags qt 400;`;
+      }
+      async function fetchPois(lat, lng) {
+        const q = encodeURIComponent(overpassQuery(lat, lng));
+        let lastErr = null;
+        for (const base of OVERPASS_URLS) {
+          try {
+            return await catFetch(`${base}?data=${q}`, { timeout: 25000, retries: 0 });
+          } catch (err) {
+            lastErr = err;
+          }
+        }
+        throw lastErr || new Error("Overpass no disponible");
+      }
+      const fmtDist = (m) => (m < 1000 ? `${Math.round(m / 10) * 10} m` : `${fmtDec(m / 1000, 1)} km`);
+
+      let entornoSeq = 0;
+      function clearPoiLayer() {
+        if (state.poiLayer) mainMap.removeLayer(state.poiLayer);
+        state.poiLayer = null;
+      }
+      function resetEntorno() {
+        entornoSeq++;
+        state.entorno = null;
+        clearPoiLayer();
+        const list = document.getElementById("entornoList");
+        if (list) list.innerHTML = `<div class="afeccion-row muted">Esperando los datos de la parcela...</div>`;
+        setText("entornoBadge", "…");
+      }
+      async function loadEntorno(lat, lng) {
+        const seq = ++entornoSeq;
+        const list = document.getElementById("entornoList");
+        if (!list) return;
+        list.innerHTML = `<div class="afeccion-row muted">Buscando colegios, transporte y servicios cercanos...</div>`;
+        setText("entornoBadge", "…");
+        try {
+          const data = await fetchPois(lat, lng);
+          if (seq !== entornoSeq) return;
+          const items = (data.elements || []).map((e) => {
+            const p = e.center || e;
+            const t = e.tags || {};
+            const cat = POI_CATS.find((c) => c.test(t));
+            if (!cat || p.lat == null) return null;
+            const d = haversineMeters(lat, lng, p.lat, p.lon);
+            if (d > cat.r) return null;
+            return { cat, d, lat: p.lat, lng: p.lon, name: t.name || t["name:es"] || t.ref || "" };
+          }).filter(Boolean).sort((a, b) => a.d - b.d);
+
+          clearPoiLayer();
+          state.poiLayer = L.layerGroup();
+          let html = "";
+          const report = [];
+          POI_CATS.forEach((cat) => {
+            const its = items.filter((i) => i.cat === cat);
+            if (!its.length) {
+              html += afRow(`${cat.icon} ${cat.label}`, `Ninguno a menos de ${fmtDist(cat.r)}`, "na");
+              return;
+            }
+            const nearest = its.find((i) => i.name) || its[0];
+            const near = `${nearest.name ? `<strong>${esc(nearest.name)}</strong> · ` : ""}${esc(fmtDist(nearest.d))}`;
+            html += afRow(`${cat.icon} ${cat.label}`, `${near} · ${its.length} a menos de ${esc(fmtDist(cat.r))}`);
+            report.push([cat.label, `${nearest.name ? `${nearest.name} · ` : ""}${fmtDist(nearest.d)} (${its.length} en ${fmtDist(cat.r)})`]);
+            its.slice(0, cat.key === "bus" ? 8 : 15).forEach((i) => {
+              L.circleMarker([i.lat, i.lng], { radius: 5, color: "#0f172a", weight: 1, fillColor: cat.color, fillOpacity: 0.95 })
+                .bindTooltip(`${cat.icon} ${esc(i.name || cat.label)} · ${esc(fmtDist(i.d))}`)
+                .addTo(state.poiLayer);
+            });
+          });
+          html += `<div class="afeccion-row muted">Fuente: © colaboradores de OpenStreetMap. Distancias en línea recta desde el punto.</div>`;
+          list.innerHTML = html;
+          setText("entornoBadge", String(items.length));
+          state.entorno = { lat, lng, rows: report };
+          if (state.mode === "data" && document.getElementById("chkShowPois")?.checked !== false) state.poiLayer.addTo(mainMap);
+        } catch (err) {
+          if (seq !== entornoSeq) return;
+          list.innerHTML = `${afRow("Servicios cercanos", "OpenStreetMap no responde ahora mismo", "na")}<div class="afeccion-row muted"><button type="button" class="cat-link-pill" id="btnRetryEntorno">Reintentar</button></div>`;
+          document.getElementById("btnRetryEntorno")?.addEventListener("click", () => loadEntorno(lat, lng));
+          setText("entornoBadge", "—");
+        }
+      }
+      document.getElementById("chkShowPois")?.addEventListener("change", (e) => {
+        if (!state.poiLayer) return;
+        if (e.target.checked && state.mode === "data") state.poiLayer.addTo(mainMap);
+        else mainMap.removeLayer(state.poiLayer);
+      });
 
       // =====================================================================
       // 8. CONMUTADOR UNIFICADO CONSERVANDO CENTRO Y ZOOM EXACTOS DEL MAPA
