@@ -1920,6 +1920,11 @@
     .afeccion-val a { color: var(--accent-light); }
     .data-tools-row .cat-link-pill { font-family: inherit; cursor: pointer; }
     .data-tools-row .cat-link-pill[disabled] { opacity: 0.45; cursor: not-allowed; }
+    .layers-legend { display: flex; flex-wrap: wrap; gap: 4px 10px; font-size: 0.68rem; color: #cbd5e1; }
+    .layers-legend[hidden] { display: none; }
+    .data-extra-block[hidden] { display: none !important; }
+    .layers-legend .layers-group-title { flex-basis: 100%; }
+    .layers-legend i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 4px; vertical-align: middle; }
     .ruler-kind-row { display: flex; gap: 6px; }
     .ruler-kind-row .ruler-kind { flex: 1; }
     .ruler-kind.active { background: var(--accent-soft); border-color: var(--accent); color: #f8fafc; }
@@ -2180,11 +2185,19 @@
         </label>
         <div class="layers-hint">Vuelos históricos del IGN: del vuelo americano de 1956 a hoy. Cambia a vista Satélite si no ves la diferencia.</div>
         <div id="layersOverlayList"></div>
+        <div class="layers-legend" id="legendRadon" hidden>
+          <div class="layers-group-title">Radón (P90, Bq/m³)</div>
+          <span><i style="background:#7fb069"></i>&lt; 100</span><span><i style="background:#f2d16b"></i>101–200</span><span><i style="background:#f0a04b"></i>201–300</span><span><i style="background:#e4572e"></i>301–400</span><span><i style="background:#a4161a"></i>&gt; 400</span>
+        </div>
+        <div class="layers-legend" id="legendPrecio" hidden>
+          <div class="layers-group-title">Valor tasado (€/m²)</div>
+          <span><i style="background:#1e3a8a"></i>&lt; 1.000</span><span><i style="background:#2563eb"></i>1.000–1.500</span><span><i style="background:#0ea5e9"></i>1.500–2.000</span><span><i style="background:#22c55e"></i>2.000–2.500</span><span><i style="background:#eab308"></i>2.500–3.000</span><span><i style="background:#f97316"></i>3.000–4.000</span><span><i style="background:#dc2626"></i>&gt; 4.000</span>
+        </div>
         <label class="layers-field">
           <span>Opacidad de las capas</span>
           <input type="range" id="rngLayersOpacity" min="20" max="100" step="5" value="70" />
         </label>
-        <div class="layers-hint">Fuentes: IGN, MITECO/IDEE (SNCZI), FEGA (SIGPAC) y Diputació de Barcelona (MUC y espacios protegidos de Cataluña).</div>
+        <div class="layers-hint">Fuentes: IGN, MITECO/IDEE (SNCZI), CSN (radón), Ministerio de Vivienda (valor tasado), FEGA (SIGPAC) y Diputació de Barcelona (MUC y espacios protegidos de Cataluña).</div>
       </div>
     </aside>
 
@@ -2331,6 +2344,16 @@
           </div>
         </div>
 
+        <div class="data-extra-block" id="marketBlock">
+          <div class="data-extra-heading">
+            <span>Precio de la zona y datos del INE</span>
+            <span class="mini-pill-tag" id="marketBadge">—</span>
+          </div>
+          <div class="afecciones-list" id="marketList">
+            <div class="afeccion-row muted">Pincha en el mapa para ver el precio medio de la zona.</div>
+          </div>
+        </div>
+
         <div class="info-banner banner-vrc">
           <div class="banner-header">
             <span class="vrc-singleline-label" id="vrcTitleLine">Valor Referencia (2026)</span>
@@ -2370,7 +2393,7 @@
           </div>
           <div class="popup-grid-2">
             <div class="data-cell" style="padding:6px 8px;">
-              <div class="data-label">Precio €/m² estimado</div>
+              <div class="data-label">Precio €/m² de la zona</div>
               <div class="data-value" id="pubEstEurM2">2.850 €/m²</div>
             </div>
             <div class="data-cell" style="padding:6px 8px;">
@@ -4790,7 +4813,8 @@
 
       // Valoración rápida con la superficie construida real del inmueble seleccionado
       function updateQuickValuation(supM2) {
-        const pm2Val = parseFloat(document.getElementById("calcPrecioM2")?.value) || 2850;
+        if (supM2 && supM2 > 0) state.valSup = supM2;
+        const pm2Val = state.market?.price || parseFloat(document.getElementById("calcPrecioM2")?.value) || 2850;
         const supVal = supM2 && supM2 > 0 ? supM2 : (parseFloat(document.getElementById("calcSup")?.value) || 95);
         const estSale = Math.round(supVal * pm2Val);
         const estRent = Math.round((estSale * 0.052) / 12);
@@ -4835,9 +4859,6 @@
         if (row) selectCatUnit(parseInt(row.getAttribute("data-unit-idx"), 10));
       });
 
-      document.getElementById("catFachadaImg")?.addEventListener("error", () => {
-        document.getElementById("catFachadaBlock").hidden = true;
-      });
       // Si el Catastro no tiene foto de fachada (o no responde), se oculta el bloque en vez de mostrar una imagen rota
       document.getElementById("catFachadaImg")?.addEventListener("error", () => {
         document.getElementById("catFachadaBlock").hidden = true;
@@ -4860,6 +4881,8 @@
         setText("pubCoords", `${lat.toFixed(6)}, ${lng.toFixed(6)}`);
         resetCatastroPanel();
         resetAfecciones();
+        resetMarket();
+        state.valSup = null;
         state.rc = "";
         state.catastro = null;
         state.direccion = `Punto ${lat.toFixed(5)}, ${lng.toFixed(5)}`;
@@ -4984,6 +5007,7 @@
           if (!isStale()) {
             syncDataTools();
             loadAfecciones(afPoint[0], afPoint[1]);
+            loadMarket(afPoint[0], afPoint[1]);
           }
         }
       }
@@ -5388,6 +5412,8 @@
         { key: "inund_t100", group: "Riesgos", label: "Inundable fluvial · 100 años", note: "Probabilidad media", color: "#3b82f6", make: () => wmsOverlay(IDEE_INUNDACIONES, "NZ.Flood.FluvialT100", { attribution: "© MITECO SNCZI" }) },
         { key: "inund_t500", group: "Riesgos", label: "Inundable fluvial · 500 años", note: "Baja probabilidad", color: "#93c5fd", make: () => wmsOverlay(IDEE_INUNDACIONES, "NZ.Flood.FluvialT500", { attribution: "© MITECO SNCZI" }) },
         { key: "inund_mar", group: "Riesgos", label: "Inundación costera · 100 años", note: "Marina", color: "#0891b2", make: () => wmsOverlay(IDEE_INUNDACIONES, "NZ.Flood.MarinaT100", { attribution: "© MITECO SNCZI" }) },
+        { key: "radon", group: "Riesgos", label: "Potencial de radón", note: "CSN · percentil 90 en edificios", color: "#e4572e", make: () => new RadonLayer() },
+        { key: "precio", group: "Mercado", label: "Precio de la vivienda (€/m²)", note: "Valor tasado · municipios > 25.000 hab. y provincias", color: "#f97316", make: () => new PriceLayer() },
         { key: "natura", group: "Medio natural (Cataluña)", label: "Red Natura 2000", note: "ZEC y ZEPA", color: "#16a34a", make: () => new ArcGisExportLayer(DIBA_SITAC, "8", { pane: "thematicPane", maxZoom: 20, attribution: "© Diputació de Barcelona · Generalitat" }) },
         { key: "pein", group: "Medio natural (Cataluña)", label: "Espacios PEIN", note: "Plan de espacios de interés natural", color: "#65a30d", make: () => new ArcGisExportLayer(DIBA_SITAC, "7", { pane: "thematicPane", maxZoom: 20, attribution: "© Diputació de Barcelona · Generalitat" }) },
         { key: "parcs", group: "Medio natural (Cataluña)", label: "Parques naturales (Diputació)", note: "Provincia de Barcelona", color: "#15803d", make: () => new ArcGisExportLayer(DIBA_SITAC, "9", { pane: "thematicPane", maxZoom: 20, attribution: "© Diputació de Barcelona" }) },
@@ -5426,6 +5452,8 @@
         if (!def) return;
         const lyr = getThematicLayer(def);
         state.dataLayers[key] = Boolean(on);
+        if (key === "radon") document.getElementById("legendRadon").hidden = !on;
+        if (key === "precio") document.getElementById("legendPrecio").hidden = !on;
         if (state.mode === "data") {
           if (on && !mainMap.hasLayer(lyr)) lyr.addTo(mainMap);
           if (!on && mainMap.hasLayer(lyr)) mainMap.removeLayer(lyr);
@@ -5624,12 +5652,13 @@
         state.afecciones = null;
 
         const cat = inCatalonia(lat, lng);
-        const [fluv, mar, sigpac, elev, diba] = await Promise.allSettled([
+        const [fluv, mar, sigpac, elev, diba, radon] = await Promise.allSettled([
           checkFlood(lat, lng, "fluvial"),
           checkFlood(lat, lng, "marina"),
           checkSigpac(lat, lng),
           checkElevation(lat, lng),
-          cat ? checkDiba(lat, lng) : Promise.resolve(null)
+          cat ? checkDiba(lat, lng) : Promise.resolve(null),
+          radonAt(lat, lng)
         ]);
         if (stale()) return;
 
@@ -5651,6 +5680,18 @@
           html += afRow("Inundable (costa)", t.html, t.kind);
           summary.rows.push(["Inundable (costa)", t.html.replace(/<[^>]+>/g, "")]);
         } else html += afRow("Inundable (costa)", na, "na");
+
+        if (radon.status === "fulfilled" && RADON_CATS[radon.value]) {
+          const rc = RADON_CATS[radon.value];
+          const high = radon.value >= 4;
+          if (high) warnings++;
+          const txt = `${rc.level} · ${rc.range}${radon.value >= 2 ? " · el CTE (DB HS-6) puede exigir protección frente al radón" : ""}`;
+          html += afRow("Radón (CSN)", esc(txt), high ? "yes" : radon.value <= 1 ? "no" : "");
+          summary.rows.push(["Radón (CSN)", txt]);
+          setText("pubRadonText", `Potencial ${rc.level.toLowerCase()} (${rc.range}, percentil 90). Orientativo: la zona I / II del CTE se fija por municipio (Apéndice B del DB HS-6).`);
+        } else {
+          html += afRow("Radón (CSN)", radon.status === "fulfilled" ? "Sin dato en este punto" : `<span>No disponible ahora mismo</span>`, "na");
+        }
 
         if (cat) {
           if (diba.status === "fulfilled" && diba.value) {
@@ -5821,6 +5862,303 @@
         const lng = parseFloat(m[2]);
         if (!(lat >= 27 && lat <= 44.5 && lng >= -19 && lng <= 5)) return null;
         return { lat, lng, rc: (m[3] || "").toUpperCase() };
+      }
+
+      // =====================================================================
+      // 7c. RADÓN (CSN), PRECIO DE LA ZONA (MIVAU) Y DATOS DEL INE
+      // =====================================================================
+      const DATA_BASE = new URL("data/", location.href).href;
+      const jsonCache = new Map();
+      function fetchJsonCached(url, timeout = 15000) {
+        if (!jsonCache.has(url)) {
+          const p = catFetch(url, { timeout, retries: 1 }).catch((err) => {
+            jsonCache.delete(url);
+            throw err;
+          });
+          jsonCache.set(url, p);
+        }
+        return jsonCache.get(url);
+      }
+
+      // Punto en polígono (coordenadas GeoJSON [lng, lat])
+      function pointInRing(x, y, ring) {
+        let inside = false;
+        for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+          const [xi, yi] = ring[i];
+          const [xj, yj] = ring[j];
+          if ((yi > y) !== (yj > y) && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) inside = !inside;
+        }
+        return inside;
+      }
+      function pointInGeometry(geom, lng, lat) {
+        const polys = geom?.type === "Polygon" ? [geom.coordinates] : geom?.type === "MultiPolygon" ? geom.coordinates : [];
+        return polys.some((rings) => rings.length && pointInRing(lng, lat, rings[0]) && !rings.slice(1).some((h) => pointInRing(lng, lat, h)));
+      }
+
+      // ---------- Radón ----------
+      const RADON_CATS = {
+        1: { range: "< 100 Bq/m³", level: "Bajo", color: "#7fb069" },
+        2: { range: "101–200 Bq/m³", level: "Medio", color: "#f2d16b" },
+        3: { range: "201–300 Bq/m³", level: "Medio-alto", color: "#f0a04b" },
+        4: { range: "301–400 Bq/m³", level: "Alto", color: "#e4572e" },
+        5: { range: "> 400 Bq/m³", level: "Muy alto", color: "#a4161a" }
+      };
+      const RADON_CELL = 0.5;
+      const radonIndexPromise = () => fetchJsonCached(`${DATA_BASE}radon/index.json`).then((d) => new Set(d.cells.map(([i, j]) => `${i}_${j}`)));
+      const radonCellKey = (lat, lng) => `${Math.floor(lng / RADON_CELL)}_${Math.floor(lat / RADON_CELL)}`;
+
+      async function radonAt(lat, lng) {
+        const index = await radonIndexPromise();
+        const key = radonCellKey(lat, lng);
+        if (!index.has(key)) return null;
+        const data = await fetchJsonCached(`${DATA_BASE}radon/${key}.json`);
+        const f = (data.features || []).find((ft) => pointInGeometry(ft.geometry, lng, lat));
+        return f ? f.properties.c : null;
+      }
+
+      const radonStyle = (opacity) => (f) => ({
+        color: RADON_CATS[f.properties.c]?.color || "#999",
+        weight: 0.6,
+        opacity: Math.min(1, opacity + 0.2),
+        fillColor: RADON_CATS[f.properties.c]?.color || "#999",
+        fillOpacity: opacity * 0.75
+      });
+
+      // Capa por teselas de 0,5°: solo se descarga la zona visible (vista general a escala pequeña)
+      const RadonLayer = L.Layer.extend({
+        initialize() {
+          this._opacity = thematicOpacity;
+          this._cells = new Map();
+          this._overview = null;
+          this._renderer = L.canvas({ pane: "thematicPane", padding: 0.3 });
+        },
+        onAdd(map) {
+          this._group = L.layerGroup().addTo(map);
+          map.on("moveend", this._update, this);
+          this._update();
+        },
+        onRemove(map) {
+          map.off("moveend", this._update, this);
+          map.removeLayer(this._group);
+          this._cells.clear();
+          this._overview = null;
+        },
+        getAttribution() {
+          return "Radón © CSN";
+        },
+        setOpacity(o) {
+          this._opacity = o;
+          this._group?.eachLayer((l) => l.setStyle(radonStyle(o)));
+        },
+        _geo(data) {
+          return L.geoJSON(data, { style: radonStyle(this._opacity), interactive: false, renderer: this._renderer });
+        },
+        async _update() {
+          const map = this._map;
+          if (!map) return;
+          if (map.getZoom() < 9) {
+            this._cells.forEach((l) => this._group.removeLayer(l));
+            this._cells.clear();
+            if (!this._overview) {
+              this._overview = "loading";
+              try {
+                const data = await fetchJsonCached(`${DATA_BASE}radon/overview.json`, 30000);
+                if (!this._map) return;
+                this._overview = this._geo(data).addTo(this._group);
+              } catch (_) {
+                this._overview = null;
+              }
+            }
+            return;
+          }
+          if (this._overview && this._overview !== "loading") this._group.removeLayer(this._overview);
+          this._overview = null;
+          const b = map.getBounds();
+          const index = await radonIndexPromise().catch(() => null);
+          if (!index || !this._map) return;
+          const wanted = new Set();
+          for (let i = Math.floor(b.getWest() / RADON_CELL); i <= Math.floor(b.getEast() / RADON_CELL); i++) {
+            for (let j = Math.floor(b.getSouth() / RADON_CELL); j <= Math.floor(b.getNorth() / RADON_CELL); j++) {
+              if (index.has(`${i}_${j}`)) wanted.add(`${i}_${j}`);
+            }
+          }
+          this._cells.forEach((l, k) => {
+            if (!wanted.has(k)) {
+              this._group.removeLayer(l);
+              this._cells.delete(k);
+            }
+          });
+          [...wanted].slice(0, 16).forEach(async (k) => {
+            if (this._cells.has(k)) return;
+            this._cells.set(k, L.layerGroup());
+            try {
+              const data = await fetchJsonCached(`${DATA_BASE}radon/${k}.json`);
+              if (!this._map || !this._cells.has(k)) return;
+              const lyr = this._geo(data).addTo(this._group);
+              this._cells.set(k, lyr);
+            } catch (_) {
+              this._cells.delete(k);
+            }
+          });
+        }
+      });
+
+      // ---------- Precio de la zona (MIVAU) y datos del INE ----------
+      const PRICE_BINS = [
+        [1000, "#1e3a8a"], [1500, "#2563eb"], [2000, "#0ea5e9"], [2500, "#22c55e"],
+        [3000, "#eab308"], [4000, "#f97316"], [Infinity, "#dc2626"]
+      ];
+      const priceColor = (v) => (PRICE_BINS.find(([max]) => v < max) || PRICE_BINS[PRICE_BINS.length - 1])[1];
+      const fmtEur = (v) => `${Math.round(v).toLocaleString("es-ES")} €`;
+      const fmtPct = (v) => (v == null || !Number.isFinite(v) ? "" : `${v > 0 ? "+" : ""}${v.toLocaleString("es-ES", { maximumFractionDigits: 1 })} %`);
+
+      const PriceLayer = L.Layer.extend({
+        initialize() {
+          this._opacity = thematicOpacity;
+        },
+        onAdd(map) {
+          this._group = L.layerGroup().addTo(map);
+          fetchJsonCached(`${DATA_BASE}precios_mapa.json`, 30000).then((data) => {
+            if (!this._map) return;
+            this._geo = L.geoJSON(data, {
+              pane: "thematicPane",
+              style: (f) => this._style(f),
+              onEachFeature: (f, l) => {
+                const p = f.properties;
+                l.bindTooltip(`<strong>${esc(p.n)}</strong>${p.m ? "" : " (provincia)"}<br/>${esc(fmtEur(p.v))}/m²${p.y != null ? ` · ${esc(fmtPct(p.y))} anual` : ""}`, { sticky: true });
+              }
+            }).addTo(this._group);
+          }).catch(() => showToast("No se pudo cargar la capa de precios"));
+        },
+        onRemove(map) {
+          map.removeLayer(this._group);
+          this._geo = null;
+        },
+        getAttribution() {
+          return "Precios © Ministerio de Vivienda (valor tasado)";
+        },
+        _style(f) {
+          const muni = Boolean(f.properties.m);
+          return {
+            color: muni ? "#f8fafc" : "#0f172a",
+            weight: muni ? 1 : 0.8,
+            opacity: this._opacity,
+            fillColor: priceColor(f.properties.v),
+            fillOpacity: this._opacity * (muni ? 0.75 : 0.45)
+          };
+        },
+        setOpacity(o) {
+          this._opacity = o;
+          this._geo?.setStyle((f) => this._style(f));
+        }
+      });
+
+      // Provincia (código INE) → nombre de la comunidad en las tablas del INE (IPV)
+      const PROV_CCAA = {};
+      Object.entries({
+        "Andalucía": "04 11 14 18 21 23 29 41", "Aragón": "22 44 50", "Asturias, Principado de": "33", "Balears, Illes": "07",
+        "Canarias": "35 38", "Cantabria": "39", "Castilla y León": "05 09 24 34 37 40 42 47 49", "Castilla - La Mancha": "02 13 16 19 45",
+        "Cataluña": "08 17 25 43", "Comunitat Valenciana": "03 12 46", "Extremadura": "06 10", "Galicia": "15 27 32 36",
+        "Madrid, Comunidad de": "28", "Murcia, Región de": "30", "Navarra, Comunidad Foral de": "31", "País Vasco": "01 20 48",
+        "Rioja, La": "26", "Ceuta": "51", "Melilla": "52"
+      }).forEach(([ccaa, provs]) => provs.split(" ").forEach((p) => { PROV_CCAA[p] = ccaa; }));
+
+      async function ineIpv(provCode) {
+        const ccaa = PROV_CCAA[provCode];
+        if (!ccaa) return null;
+        const data = await fetchJsonCached("https://servicios.ine.es/wstempus/js/ES/DATOS_TABLA/80270?nult=1", 12000);
+        const pick = (kind) => asArray(data).find((s) => s.Nombre?.startsWith(`${ccaa}. ${kind}. Variación anual`));
+        const gen = pick("General");
+        const used = pick("Vivienda segunda mano");
+        const d = gen?.Data?.[0];
+        if (!d) return null;
+        const q = { 19: "1T", 20: "2T", 21: "3T", 22: "4T" }[d.FK_Periodo] || "";
+        return { ccaa, general: d.Valor, used: used?.Data?.[0]?.Valor ?? null, period: `${q} ${d.Anyo}`.trim() };
+      }
+
+      // Municipio y provincia del punto: del Catastro (códigos INE) o, si no hay parcela, del mapa de precios
+      async function zoneCodes(lat, lng) {
+        const cat = state.catastro;
+        if (cat?.del && cat?.mun) {
+          const p = String(cat.del).padStart(2, "0");
+          return { prov: p, muni: p + String(cat.mun).padStart(3, "0"), name: titleCase(cat.municipio) };
+        }
+        const data = await fetchJsonCached(`${DATA_BASE}precios_mapa.json`, 30000);
+        const hits = (data.features || []).filter((f) => pointInGeometry(f.geometry, lng, lat));
+        const m = hits.find((f) => f.properties.m);
+        const p = hits.find((f) => !f.properties.m);
+        if (!m && !p) return null;
+        return { prov: (m || p).properties.c.slice(0, 2), muni: m ? m.properties.c : null, name: m?.properties.n || "" };
+      }
+
+      let marketSeq = 0;
+      function resetMarket() {
+        marketSeq++;
+        state.market = null;
+        const list = document.getElementById("marketList");
+        if (list) list.innerHTML = `<div class="afeccion-row muted">Esperando los datos de la parcela...</div>`;
+        setText("marketBadge", "…");
+      }
+
+      async function loadMarket(lat, lng) {
+        const seq = ++marketSeq;
+        const list = document.getElementById("marketList");
+        if (!list) return;
+        list.innerHTML = `<div class="afeccion-row muted">Consultando precios oficiales...</div>`;
+        try {
+          const [codes, precios, renta] = await Promise.all([
+            zoneCodes(lat, lng),
+            fetchJsonCached(`${DATA_BASE}precios.json`),
+            fetchJsonCached(`${DATA_BASE}renta.json`).catch(() => null)
+          ]);
+          if (seq !== marketSeq) return;
+          if (!codes) {
+            list.innerHTML = `<div class="afeccion-row muted">Sin datos de precio para este punto.</div>`;
+            setText("marketBadge", "—");
+            return;
+          }
+          const muni = codes.muni ? precios.muni[codes.muni] : null;
+          const prov = precios.prov[codes.prov];
+          const zone = muni
+            ? { price: muni[0], yoy: muni[1], label: `${muni[3]} (municipio)`, n: muni[2] }
+            : prov ? { price: prov[0], yoy: prov[1], label: `Provincia de ${prov[2]}`, n: null } : null;
+          const ipv = await ineIpv(codes.prov).catch(() => null);
+          if (seq !== marketSeq) return;
+
+          let html = "";
+          if (zone) {
+            html += afRow("Valor tasado medio", `<strong>${esc(fmtEur(zone.price))}/m²</strong> · ${esc(zone.label)}`);
+            if (zone.yoy != null) html += afRow("Variación anual", esc(fmtPct(zone.yoy)), zone.yoy >= 0 ? "" : "no");
+            if (!muni) html += `<div class="afeccion-row muted">El Ministerio solo publica el dato municipal para municipios de más de 25.000 habitantes; aquí se usa la media de la provincia.</div>`;
+          }
+          state.market = zone ? { price: zone.price, label: zone.label, period: precios.periodo } : null;
+          if (zone) {
+            const calcPm2 = document.getElementById("calcPrecioM2");
+            if (calcPm2) calcPm2.value = Math.round(zone.price);
+            updateQuickValuation(state.valSup || null);
+            const sup = state.valSup;
+            if (sup > 0) {
+              const v = sup * zone.price;
+              html += afRow("Valor aproximado", `<strong>${esc(fmtEur(Math.round(v / 1000) * 1000))}</strong> (${esc(fmtEur(Math.round(v * 0.9 / 1000) * 1000))} – ${esc(fmtEur(Math.round(v * 1.1 / 1000) * 1000))}) · ${esc(fmtInt(Math.round(sup)))} m² × ${esc(fmtEur(zone.price))}/m²`);
+            }
+          }
+          const r = codes.muni && renta?.muni?.[codes.muni];
+          if (r) {
+            const vsEs = renta.nac?.h ? Math.round((r[0] / renta.nac.h - 1) * 100) : null;
+            html += afRow("Renta media por hogar (INE)", `${esc(fmtEur(r[0]))}/año${vsEs != null ? ` · ${esc(fmtPct(vsEs))} vs. España` : ""} · ${esc(String(renta.year))}`);
+            if (r[1]) html += afRow("Renta media por persona (INE)", `${esc(fmtEur(r[1]))}/año`);
+          }
+          if (ipv) {
+            html += afRow("Precio vivienda (IPV, INE)", `${esc(fmtPct(ipv.general))} anual en ${esc(ipv.ccaa)}${ipv.used != null ? ` · segunda mano ${esc(fmtPct(ipv.used))}` : ""} · ${esc(ipv.period)}`);
+          }
+          html += `<div class="afeccion-row muted">Valor tasado: Ministerio de Vivienda y Agenda Urbana, ${esc(precios.periodo)}. Es una media de tasaciones, no el precio de un inmueble concreto: el valor aproximado es orientativo.</div>`;
+          list.innerHTML = html;
+          setText("marketBadge", zone ? `${fmtEur(zone.price)}/m²` : "—");
+        } catch (err) {
+          if (seq !== marketSeq) return;
+          list.innerHTML = afRow("Precio de la zona", "No disponible ahora mismo", "na");
+          setText("marketBadge", "—");
+        }
       }
 
       // =====================================================================
