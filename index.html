@@ -1717,6 +1717,85 @@
       box-shadow: 0 20px 60px rgba(0, 0, 0, 0.85);
     }
 
+    .cat-status {
+      font-size: 0.78rem;
+      font-weight: 600;
+      color: #cbd5e1;
+      background: rgba(15, 23, 42, 0.6);
+      border: 1px dashed rgba(148, 163, 184, 0.3);
+      border-radius: 12px;
+      padding: 8px 10px;
+      line-height: 1.35;
+    }
+
+    .cat-status.loading { color: var(--accent-light); border-color: var(--accent-border); }
+    .cat-status.error { color: #fca5a5; border-color: rgba(248, 113, 113, 0.45); border-style: solid; }
+    .cat-status:empty { display: none; }
+
+    .cat-status .btn-mini-pill { margin-left: 6px; }
+
+    .cat-links-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .cat-links-row:empty { display: none; }
+
+    .cat-link-pill {
+      font-size: 0.72rem;
+      font-weight: 700;
+      color: var(--accent-light);
+      text-decoration: none;
+      border: 1px solid var(--accent-border);
+      background: var(--accent-soft);
+      border-radius: 999px;
+      padding: 4px 10px;
+      white-space: nowrap;
+    }
+
+    .cat-link-pill:hover { background: var(--accent-border); }
+
+    .cat-fachada-img {
+      width: 100%;
+      max-height: 260px;
+      object-fit: cover;
+      border-radius: 10px;
+      border: 1px solid rgba(148, 163, 184, 0.2);
+      background: #0b1220;
+      cursor: zoom-in;
+    }
+
+    .cat-units-list {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      max-height: 320px;
+      overflow-y: auto;
+    }
+
+    .cat-unit-row {
+      display: grid;
+      grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr) auto;
+      align-items: center;
+      gap: 8px;
+      width: 100%;
+      text-align: left;
+      background: rgba(11, 17, 32, 0.82);
+      border: 1px solid rgba(148, 163, 184, 0.18);
+      border-radius: 10px;
+      padding: 6px 9px;
+      color: #e2e8f0;
+      font-size: 0.76rem;
+      cursor: pointer;
+    }
+
+    .cat-unit-row:hover { border-color: var(--accent-border); }
+    .cat-unit-row.selected { border-color: var(--accent); background: var(--accent-soft); }
+    .cat-unit-loc { font-weight: 800; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .cat-unit-use { color: #cbd5e1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .cat-unit-m2 { color: #86efac; font-weight: 800; white-space: nowrap; }
+
     .demo-badge {
       display: inline-block;
       margin-left: 4px;
@@ -1956,7 +2035,7 @@
             type="text"
             id="inpDataSearch"
             class="p-input"
-            placeholder="Buscar calle o municipio en España..."
+            placeholder="Dirección, referencia catastral o coordenadas..."
           />
           <button type="button" id="btnDataSearch" class="btn-accent">Ir</button>
         </div>
@@ -1986,42 +2065,107 @@
           <button type="button" class="btn-tramite btn-nota" id="btnNotaSimple">🏛️ Nota Simple</button>
         </div>
 
-        <div class="popup-grid-2">
-          <div class="data-cell">
-            <div class="data-label">Referencia Catastral (clic → Sede)</div>
-            <div class="rc-row">
-              <a
-                id="pubRc"
-                class="rc-link-green"
-                href="https://www1.sedecatastro.gob.es/CYCBienInmueble/OVCConCiud.aspx"
-                target="_blank"
-                rel="noopener"
-              >
-                Pincha en el mapa
-              </a>
-              <button type="button" class="btn-copy-rc" id="btnCopyRc">Copiar</button>
-            </div>
-          </div>
-          <div class="data-cell">
-            <div class="data-label">Uso / Superficie</div>
-            <div class="data-value" id="pubUsoSup">Residencial · Consultar</div>
-          </div>
+        <div class="cat-status" id="catStatus" role="status">
+          Pincha sobre una parcela del mapa o busca una dirección, referencia catastral o coordenadas.
         </div>
 
-        <div class="popup-grid-2">
-          <div class="data-cell">
-            <div class="data-label">Coordenadas (WGS84)</div>
-            <div class="data-value" id="pubCoords">41.49380, 2.29450</div>
-          </div>
-          <div class="data-cell">
-            <div class="data-label">Municipio / Provincia</div>
-            <div class="data-value" id="pubMuniProv">Alella (Barcelona)</div>
+        <div class="data-cell">
+          <div class="data-label">Referencia catastral de la parcela</div>
+          <div class="rc-row">
+            <a
+              id="pubRc"
+              class="rc-link-green"
+              href="https://www1.sedecatastro.gob.es/CYCBienInmueble/OVCConCiud.aspx"
+              target="_blank"
+              rel="noopener"
+            >
+              Pincha en el mapa
+            </a>
+            <button type="button" class="btn-copy-rc" id="btnCopyRc">Copiar</button>
           </div>
         </div>
 
         <div class="data-cell">
-          <div class="data-label">Dirección / Localización</div>
-          <div class="data-value" id="pubDir">Alella, Barcelona</div>
+          <div class="data-label">Dirección catastral</div>
+          <div class="data-value" id="pubDir">—</div>
+        </div>
+
+        <div class="popup-grid-2">
+          <div class="data-cell">
+            <div class="data-label">Municipio / Provincia</div>
+            <div class="data-value" id="pubMuniProv">—</div>
+          </div>
+          <div class="data-cell">
+            <div class="data-label">Clase</div>
+            <div class="data-value" id="pubClase">—</div>
+          </div>
+          <div class="data-cell">
+            <div class="data-label">Superficie de la parcela</div>
+            <div class="data-value" id="pubSupParcela">—</div>
+          </div>
+          <div class="data-cell">
+            <div class="data-label">Superficie construida</div>
+            <div class="data-value" id="pubSupConstruida">—</div>
+          </div>
+          <div class="data-cell">
+            <div class="data-label">Año de construcción</div>
+            <div class="data-value" id="pubYear">—</div>
+          </div>
+          <div class="data-cell">
+            <div class="data-label">Uso principal</div>
+            <div class="data-value" id="pubUsoSup">—</div>
+          </div>
+          <div class="data-cell">
+            <div class="data-label">Inmuebles / viviendas</div>
+            <div class="data-value" id="pubUnits">—</div>
+          </div>
+          <div class="data-cell">
+            <div class="data-label">Plantas</div>
+            <div class="data-value" id="pubFloors">—</div>
+          </div>
+        </div>
+
+        <div class="data-cell">
+          <div class="data-label">Coordenadas (WGS84)</div>
+          <div class="data-value" id="pubCoords">—</div>
+        </div>
+
+        <div class="cat-links-row" id="catLinks"></div>
+
+        <div class="data-extra-block" id="catFachadaBlock" hidden>
+          <div class="data-extra-heading">
+            <span>Fachada</span>
+            <span class="mini-pill-tag">Foto del Catastro</span>
+          </div>
+          <img id="catFachadaImg" class="cat-fachada-img" alt="Foto de la fachada (Catastro)" loading="lazy" />
+        </div>
+
+        <div class="data-extra-block" id="catUnitsBlock" hidden>
+          <div class="data-extra-heading">
+            <span>Inmuebles de la parcela</span>
+            <span class="mini-pill-tag" id="catUnitsBadge">0</span>
+          </div>
+          <div class="banner-body" style="font-size:0.74rem;color:#94a3b8;">Pulsa un inmueble para ver sus construcciones.</div>
+          <div class="cat-units-list" id="catUnitsList"></div>
+        </div>
+
+        <div class="data-extra-block">
+          <div class="data-extra-heading">
+            <span id="pubConstructionsTitle">Construcciones</span>
+            <span class="mini-pill-tag" id="pubBuildBadge">Catastro</span>
+          </div>
+          <div class="banner-body" id="pubConstructionsList">
+            Haz clic sobre una parcela en el mapa para ver sus construcciones.
+          </div>
+          <div class="constructions-list" id="pubConstructionsItems"></div>
+        </div>
+
+        <div class="data-extra-block" id="catCropsBlock" hidden>
+          <div class="data-extra-heading">
+            <span>Cultivos (subparcelas)</span>
+            <span class="mini-pill-tag" id="catCropsBadge">0</span>
+          </div>
+          <div class="constructions-list" id="catCropsList"></div>
         </div>
 
         <div class="info-banner banner-vrc">
@@ -2054,28 +2198,6 @@
             </a>
           </div>
           <div class="banner-body" id="pubRadonText">Verificar nivel municipal (Zona I / Zona II) en mapa oficial CSN</div>
-        </div>
-
-        <div class="popup-grid-2">
-          <div class="data-cell">
-            <div class="data-label">Año de construcción / Antigüedad</div>
-            <div class="data-value" id="pubYear">Consultar en Sede / Catastro</div>
-          </div>
-          <div class="data-cell">
-            <div class="data-label">Superficie gráfica / edificable</div>
-            <div class="data-value" id="pubSupGrafica">Pendiente de consulta</div>
-          </div>
-        </div>
-
-        <div class="data-extra-block">
-          <div class="data-extra-heading">
-            <span>Construcciones de la Referencia Catastral</span>
-            <span class="mini-pill-tag" id="pubBuildBadge">Catastro / INSPIRE</span>
-          </div>
-          <div class="banner-body" id="pubConstructionsList">
-            Haz clic sobre una parcela en el mapa para detallar las construcciones vinculadas.
-          </div>
-          <div class="constructions-list" id="pubConstructionsItems"></div>
         </div>
 
         <div class="data-extra-block">
@@ -2277,6 +2399,7 @@
         lat: DEFAULT_GPS.lat,
         lng: DEFAULT_GPS.lng,
         rc: "",
+        catastro: null,
         municipio: DEFAULT_GPS.city,
         provincia: DEFAULT_GPS.prov,
         direccion: DEFAULT_ADDR_TEXT,
@@ -2391,6 +2514,8 @@
       });
 
       const listingsLayerGroup = L.layerGroup().addTo(mainMap);
+      // Contorno de la parcela consultada en Viviendia Data
+      const parcelLayer = L.layerGroup();
 
       const catastroWms = L.tileLayer.wms("https://ovc.catastro.meh.es/Cartografia/WMS/ServidorWMS.aspx", {
         layers: "Catastro",
@@ -2581,7 +2706,9 @@
             if (mainMap.hasLayer(lyr)) mainMap.removeLayer(lyr);
           });
           if (targetMarker && mainMap.hasLayer(targetMarker)) mainMap.removeLayer(targetMarker);
+          if (mainMap.hasLayer(parcelLayer)) mainMap.removeLayer(parcelLayer);
         } else {
+          if (!mainMap.hasLayer(parcelLayer)) parcelLayer.addTo(mainMap);
           if (mainMap.hasLayer(listingsLayerGroup)) mainMap.removeLayer(listingsLayerGroup);
           if (state.rulerActive && !mainMap.hasLayer(rulerLayerGroup)) {
             rulerLayerGroup.addTo(mainMap);
@@ -3889,28 +4016,19 @@
         const pubRc = document.getElementById("pubRc");
         const linkVrcSede = document.getElementById("linkVrcSede");
         const linkRadonCsn = document.getElementById("linkRadonCsn");
+        const cat = state.catastro;
+        const rc = (state.rc || "").trim();
 
-        const cleanRc = (state.rc || "").trim();
         if (pubRc) {
-          pubRc.textContent = cleanRc || "Pincha parcela (o abrir Sede)";
-          if (cleanRc.length >= 14) {
-            const rc14 = cleanRc.substring(0, 14);
-            const del = rc14.substring(0, 2);
-            const mun = rc14.substring(2, 5);
-            pubRc.href = `https://www1.sedecatastro.gob.es/CYCBienInmueble/OVCConCiud.aspx?UrbRus=U&RefC=${encodeURIComponent(cleanRc)}&del=${del}&mun=${mun}`;
-            if (linkVrcSede) {
-              linkVrcSede.href = `https://www.sedecatastro.gob.es/Accesos/SECAccDNI.aspx?Dest=3&ejercicio=${CURRENT_YEAR}&RefC=${encodeURIComponent(cleanRc)}&del=${del}&mun=${mun}`;
-            }
-          } else {
-            pubRc.href = "https://www1.sedecatastro.gob.es/CYCBienInmueble/OVCConCiud.aspx";
-            if (linkVrcSede) {
-              linkVrcSede.href = `https://www.sedecatastro.gob.es/Accesos/SECAccDNI.aspx?Dest=3&ejercicio=${CURRENT_YEAR}`;
-            }
-          }
+          pubRc.textContent = rc || "Pincha una parcela en el mapa";
+          pubRc.href = cat ? catSedeUrl(cat, rc) : "https://www1.sedecatastro.gob.es/CYCBienInmueble/OVCConCiud.aspx";
         }
-
+        if (linkVrcSede) {
+          linkVrcSede.href = `https://www.sedecatastro.gob.es/Accesos/SECAccDNI.aspx?Dest=3&ejercicio=${CURRENT_YEAR}`
+            + (cat && rc ? `&RefC=${encodeURIComponent(rc)}&del=${encodeURIComponent(cat.del)}&mun=${encodeURIComponent(cat.mun)}` : "");
+        }
         if (linkRadonCsn) {
-          linkRadonCsn.href = `https://www.csn.es/mapa-del-potencial-de-radon-en-espana?lat=${state.lat.toFixed(5)}&lng=${state.lng.toFixed(5)}`;
+          linkRadonCsn.href = "https://www.csn.es/mapa-del-potencial-de-radon-en-espana";
         }
       }
 
@@ -4144,23 +4262,19 @@
       }
 
       // =====================================================================
-      // ACCESO AL CATASTRO: PRIMERO VÍA PROXY PROPIO (/api/Catastro) Y,
-      // SI NO ESTÁ DISPONIBLE (p. ej. abriendo el HTML en local), DIRECTO A OVC
+      // CATASTRO: SERVICIOS OFICIALES (JSON + INSPIRE), LLAMADOS DESDE EL NAVEGADOR
+      // Todos permiten CORS. Si un servicio falla, la ficha lo indica y deja reintentar.
       // =====================================================================
-      const CATASTRO_PROXY_URL = "/api/Catastro";
-      const OVC_DIRECT_BASE = "https://ovc.catastro.meh.es/ovcservweb/OVCSWLocalizacionRC";
-      // El proxy solo existe en el despliegue de Cloudflare Workers. En GitHub Pages
-      // (hosting estático, sin servidor) o abriendo el HTML en local se consulta directo.
-      let catastroProxyAvailable = location.protocol.startsWith("http") && !/\.github\.io$/i.test(location.hostname);
+      const CAT_JSON_BASE = "https://ovc.catastro.meh.es/OVCServWeb/OVCWcfCallejero";
+      const CAT_INSPIRE_BASE = "https://ovc.catastro.meh.es/INSPIRE";
+      const CAT_FACHADA_URL = "https://ovc.catastro.meh.es/OVCServWeb/OVCWcfLibres/OVCFotoFachada.svc/RecuperarFotoFachadaGet?ReferenciaCatastral=";
+      const RC_REGEX = /^[0-9A-Z]{14}([0-9A-Z]{6})?$/;
 
-      const looksLikeCatastroXml = (text) => /<consulta_|catastro\.meh\.es/i.test(text || "");
-
-      function buildDirectCatastroUrl(params) {
-        if (params.op === "rccoor") {
-          return `${OVC_DIRECT_BASE}/OVCCoordenadas.asmx/Consulta_RCCOOR?SRS=EPSG:4326&Coordenada_X=${encodeURIComponent(params.lng)}&Coordenada_Y=${encodeURIComponent(params.lat)}`;
-        }
-        return `${OVC_DIRECT_BASE}/OVCCallejero.asmx/Consulta_DNPRC?Provincia=&Municipio=&RC=${encodeURIComponent(params.rc)}`;
-      }
+      const asArray = (x) => (x == null ? [] : Array.isArray(x) ? x : [x]);
+      const fmtInt = (n) => Number(n).toLocaleString("es-ES");
+      const fmtM2 = (n) => (Number.isFinite(Number(n)) && Number(n) > 0 ? `${fmtInt(Math.round(Number(n)))} m²` : "");
+      const rcFromObj = (rc) => rc ? `${rc.pc1 || ""}${rc.pc2 || ""}${rc.car || ""}${rc.cc1 || ""}${rc.cc2 || ""}` : "";
+      const titleCase = (t) => String(t || "").toLowerCase().replace(/(^|[\s(/-])(\p{L})/gu, (m, a, b) => a + b.toUpperCase());
 
       async function fetchTextWithTimeout(url, ms) {
         const ctrl = new AbortController();
@@ -4173,21 +4287,344 @@
         }
       }
 
-      async function fetchCatastroXml(params) {
-        if (catastroProxyAvailable) {
+      // El Catastro a veces corta conexiones sueltas: un reintento corto lo resuelve casi siempre
+      async function catFetch(url, { json = true, timeout = 10000, retries = 2 } = {}) {
+        let lastErr = null;
+        for (let attempt = 0; attempt <= retries; attempt++) {
           try {
-            const r = await fetchTextWithTimeout(`${CATASTRO_PROXY_URL}?${new URLSearchParams(params)}`, 14000);
-            if (r.ok && looksLikeCatastroXml(r.text)) return r.text;
-            // Si /api/Catastro no existe en este despliegue (404/405 o devuelve la propia página), dejamos de intentarlo
-            if (r.status === 404 || r.status === 405 || /Viviendia/.test(r.text)) catastroProxyAvailable = false;
-          } catch (_) {}
+            const r = await fetchTextWithTimeout(url, timeout);
+            if (!r.ok) throw new Error(`HTTP ${r.status}`);
+            return json ? JSON.parse(r.text) : r.text;
+          } catch (err) {
+            lastErr = err;
+            if (attempt < retries) await new Promise((res) => setTimeout(res, 700 * (attempt + 1)));
+          }
         }
-        try {
-          const r = await fetchTextWithTimeout(buildDirectCatastroUrl(params), 12000);
-          if (r.ok && looksLikeCatastroXml(r.text)) return r.text;
-        } catch (_) {}
-        return "";
+        throw lastErr || new Error("Catastro no disponible");
       }
+
+      const catErrorText = (result) => asArray(result?.lerr?.err ?? result?.lerr).map((e) => e?.des).filter(Boolean).join(" · ");
+
+      // Coordenadas → referencia catastral de la parcela
+      async function catRcFromCoords(lat, lng) {
+        const data = await catFetch(`${CAT_JSON_BASE}/COVCCoordenadas.svc/json/Consulta_RCCOOR?CoorX=${lng.toFixed(6)}&CoorY=${lat.toFixed(6)}&SRS=EPSG:4326`);
+        const r = data?.Consulta_RCCOORResult;
+        const coord = asArray(r?.coordenadas?.coord)[0];
+        if (!coord?.pc) {
+          // cod 16: el punto no cae en ninguna parcela (mar, vía pública, río...)
+          return { rc14: "", message: "No hay ninguna parcela catastral en este punto (puede ser vía pública, mar o un río). Prueba a pinchar dentro de una parcela." };
+        }
+        return { rc14: `${coord.pc.pc1}${coord.pc.pc2}`.toUpperCase(), ldt: coord.ldt || "" };
+      }
+
+      // Datos no protegidos de una RC (14 → parcela con todos sus inmuebles; 20 → un inmueble)
+      async function catDnprc(rc) {
+        const data = await catFetch(`${CAT_JSON_BASE}/COVCCallejero.svc/json/Consulta_DNPRC?RefCat=${encodeURIComponent(rc)}`);
+        const r = data?.consulta_dnprcResult;
+        if (!r || r.control?.cuerr) throw new Error(catErrorText(r) || "Referencia catastral no encontrada");
+        return r;
+      }
+
+      const parseXml = (text) => new DOMParser().parseFromString(text, "application/xml");
+      const xmlAll = (doc, localName) => [...doc.getElementsByTagName("*")].filter((el) => el.localName === localName);
+      const xmlFirst = (doc, localName) => xmlAll(doc, localName)[0] || null;
+
+      const posListToLatLngs = (text) => {
+        const nums = String(text || "").trim().split(/\s+/).map(Number);
+        const pts = [];
+        for (let i = 0; i + 1 < nums.length; i += 2) pts.push([nums[i], nums[i + 1]]); // EPSG::4326 → lat lon
+        return pts;
+      };
+
+      // Geometría y superficie de la parcela (INSPIRE Cadastral Parcels)
+      async function catParcel(rc14) {
+        const doc = parseXml(await catFetch(
+          `${CAT_INSPIRE_BASE}/wfsCP.aspx?service=wfs&version=2.0.0&request=GetFeature&STOREDQUERIE_ID=GetParcel&refcat=${encodeURIComponent(rc14)}&srsname=EPSG::4326`,
+          { json: false }
+        ));
+        const polygons = xmlAll(doc, "PolygonPatch").map((patch) => {
+          const rings = [];
+          const ext = xmlFirst(patch, "exterior");
+          if (ext) rings.push(posListToLatLngs(xmlFirst(ext, "posList")?.textContent));
+          xmlAll(patch, "interior").forEach((inner) => rings.push(posListToLatLngs(xmlFirst(inner, "posList")?.textContent)));
+          return rings.filter((r) => r.length >= 3);
+        }).filter((p) => p.length);
+        const refPos = xmlFirst(doc, "referencePoint");
+        const ref = refPos ? posListToLatLngs(xmlFirst(refPos, "pos")?.textContent)[0] : null;
+        const area = parseFloat(xmlFirst(doc, "areaValue")?.textContent || "");
+        return { polygons, ref, area: Number.isFinite(area) ? area : null };
+      }
+
+      const BUILDING_USES = {
+        "1_residential": "Residencial",
+        "2_agriculture": "Agrario",
+        "3_industrial": "Industrial",
+        "4_1_office": "Oficinas",
+        "4_2_retail": "Comercial",
+        "4_3_publicServices": "Servicios públicos"
+      };
+
+      // Edificio: inmuebles, viviendas, superficie, uso, año y foto de fachada (INSPIRE Buildings)
+      async function catBuilding(rc14) {
+        const [bText, pText] = await Promise.all([
+          catFetch(`${CAT_INSPIRE_BASE}/wfsBU.aspx?service=wfs&version=2.0.0&request=GetFeature&STOREDQUERIE_ID=GETBUILDINGBYPARCEL&refcat=${encodeURIComponent(rc14)}&srsname=EPSG::4326`, { json: false }),
+          catFetch(`${CAT_INSPIRE_BASE}/wfsBU.aspx?service=wfs&version=2.0.0&request=GetFeature&STOREDQUERIE_ID=GETBUILDINGPARTBYPARCEL&refcat=${encodeURIComponent(rc14)}&srsname=EPSG::4326`, { json: false }).catch(() => "")
+        ]);
+        const doc = parseXml(bText);
+        if (!xmlFirst(doc, "Building")) return null;
+        const num = (name) => {
+          const n = parseInt(xmlFirst(doc, name)?.textContent || "", 10);
+          return Number.isFinite(n) ? n : null;
+        };
+        const year = (xmlFirst(doc, "beginning")?.textContent || "").slice(0, 4);
+        const useCode = (xmlFirst(doc, "currentUse")?.textContent || "").trim();
+        const area = parseFloat(xmlFirst(xmlFirst(doc, "officialArea") || doc, "value")?.textContent || "");
+        let floorsAbove = null;
+        let floorsBelow = null;
+        if (pText) {
+          const pDoc = parseXml(pText);
+          xmlAll(pDoc, "numberOfFloorsAboveGround").forEach((el) => {
+            const n = parseInt(el.textContent, 10);
+            if (Number.isFinite(n)) floorsAbove = Math.max(floorsAbove ?? 0, n);
+          });
+          xmlAll(pDoc, "numberOfFloorsBelowGround").forEach((el) => {
+            const n = parseInt(el.textContent, 10);
+            if (Number.isFinite(n)) floorsBelow = Math.max(floorsBelow ?? 0, n);
+          });
+        }
+        return {
+          units: num("numberOfBuildingUnits"),
+          dwellings: num("numberOfDwellings"),
+          area: Number.isFinite(area) ? area : null,
+          use: BUILDING_USES[useCode] || "",
+          year: /^\d{4}$/.test(year) ? year : "",
+          floorsAbove,
+          floorsBelow,
+          hasFachada: xmlAll(doc, "documentLink").some((el) => /FotoFachada/i.test(el.textContent))
+        };
+      }
+
+      // Ubicación interior de un inmueble: "Esc. 1 · Pl. 02 · Pta. 03"
+      const unitLocation = (loint) => {
+        if (!loint) return "";
+        const parts = [];
+        if (loint.bq) parts.push(`Bl. ${loint.bq}`);
+        if (loint.es && loint.es !== "T") parts.push(`Esc. ${loint.es}`);
+        if (loint.pt && loint.pt !== "OD") parts.push(`Pl. ${loint.pt}`);
+        if (loint.pu && loint.pu !== "OS") parts.push(`Pta. ${loint.pu}`);
+        return parts.join(" · ");
+      };
+
+      const CLASES = { UR: "Urbana", RU: "Rústica", BI: "Bien inmueble de características especiales" };
+
+      function catSedeUrl(cat, rc) {
+        const r = (rc || cat.rc14 || "").toUpperCase();
+        if (r.length === 20 && cat.del && cat.mun) {
+          return `https://www1.sedecatastro.gob.es/CYCBienInmueble/OVCConCiud.aspx?UrbRus=${cat.clase === "RU" ? "R" : "U"}&RefC=${encodeURIComponent(r)}&del=${encodeURIComponent(cat.del)}&mun=${encodeURIComponent(cat.mun)}`;
+        }
+        return `https://www1.sedecatastro.gob.es/CYCBienInmueble/OVCListaBienes.aspx?rc1=${encodeURIComponent(r.slice(0, 7))}&rc2=${encodeURIComponent(r.slice(7, 14))}`;
+      }
+
+      // Normaliza la respuesta DNPRC: lista de inmuebles + datos de la finca
+      function catSummarize(rc14, dnp) {
+        const bico = dnp.bico;
+        const units = bico
+          ? [bico.bi]
+          : asArray(dnp.lrcdnp?.rcdnp);
+        const first = units[0] || {};
+        const dt = first.dt || {};
+        return {
+          rc14,
+          del: dt.loine?.cp || "",
+          mun: dt.loine?.cm || "",
+          provincia: dt.np || "",
+          municipio: dt.nm || "",
+          clase: (bico?.bi?.idbi?.cn) || (first.idbi?.cn) || (rc14.slice(5, 6) === "A" ? "RU" : "UR"),
+          direccion: bico?.bi?.ldt || bico?.finca?.ldt || "",
+          tipoFinca: bico?.finca?.ltp || "",
+          supSuelo: parseFloat(bico?.finca?.dff?.ss || "") || null,
+          igraf: bico?.finca?.infgraf?.igraf || "",
+          units: units.map((u) => ({
+            rc: rcFromObj(u.rc || u.idbi?.rc),
+            loc: unitLocation(u.dt?.locs?.lous?.lourb?.loint),
+            uso: u.debi?.luso || "",
+            sfc: parseFloat(u.debi?.sfc || "") || null,
+            cpt: u.debi?.cpt || "",
+            ant: u.debi?.ant || ""
+          })),
+          // Si la RC solo tiene un inmueble, la DNPRC ya trae sus construcciones y cultivos
+          singleDetail: bico ? bico : null
+        };
+      }
+
+      // Dirección legible a partir de la DNPRC de un inmueble de la lista
+      const unitAddressFromList = (u) => {
+        const dir = u?.dt?.locs?.lous?.lourb?.dir;
+        if (!dir) return "";
+        return `${dir.tv || ""} ${dir.nv || ""} ${dir.pnp || ""}`.replace(/\s+/g, " ").trim();
+      };
+
+      function drawParcel(polygons) {
+        parcelLayer.clearLayers();
+        polygons.forEach((rings) => {
+          L.polygon(rings, {
+            color: "#e9d5ff",
+            weight: 2.5,
+            fillColor: "#c084fc",
+            fillOpacity: 0.16,
+            interactive: false
+          }).addTo(parcelLayer);
+        });
+        if (state.mode === "data" && !mainMap.hasLayer(parcelLayer)) parcelLayer.addTo(mainMap);
+      }
+
+      const setText = (id, text) => {
+        const el = document.getElementById(id);
+        if (el) el.textContent = text;
+      };
+
+      function setCatStatus(text, kind = "", retry = null) {
+        const el = document.getElementById("catStatus");
+        if (!el) return;
+        el.className = `cat-status${kind ? ` ${kind}` : ""}`;
+        el.textContent = text;
+        if (retry) {
+          const btn = document.createElement("button");
+          btn.type = "button";
+          btn.className = "btn-mini-pill";
+          btn.textContent = "Reintentar";
+          btn.addEventListener("click", retry);
+          el.appendChild(btn);
+        }
+      }
+
+      function resetCatastroPanel() {
+        ["pubDir", "pubMuniProv", "pubClase", "pubSupParcela", "pubSupConstruida", "pubYear", "pubUsoSup", "pubUnits", "pubFloors"].forEach((id) => setText(id, "—"));
+        document.getElementById("catUnitsBlock").hidden = true;
+        document.getElementById("catCropsBlock").hidden = true;
+        document.getElementById("catFachadaBlock").hidden = true;
+        document.getElementById("catLinks").innerHTML = "";
+        document.getElementById("catUnitsList").innerHTML = "";
+        document.getElementById("catCropsList").innerHTML = "";
+        document.getElementById("pubConstructionsItems").innerHTML = "";
+        setText("pubConstructionsTitle", "Construcciones");
+        setText("pubBuildBadge", "Catastro");
+        setText("pubConstructionsList", "");
+        parcelLayer.clearLayers();
+      }
+
+      function renderConstructions(detail, title) {
+        const items = asArray(detail?.lcons).map((c) => {
+          const loc = unitLocation(c.dt?.lourb?.loint);
+          const tip = c.dvcons?.dtip ? titleCase(c.dvcons.dtip) : "";
+          return {
+            label: [titleCase(c.lcd || "Construcción"), loc, tip].filter(Boolean).join(" · "),
+            sup: fmtM2(c.dfcons?.stl)
+          };
+        });
+        setText("pubConstructionsTitle", title || "Construcciones");
+        setText("pubBuildBadge", `${items.length} ${items.length === 1 ? "registro" : "registros"}`);
+        setText("pubConstructionsList", items.length ? "" : "El Catastro no publica construcciones para este inmueble.");
+        document.getElementById("pubConstructionsItems").innerHTML = items.map((c) => `
+          <div class="construction-item-row">
+            <span>${esc(c.label)}</span>
+            ${c.sup ? `<span class="construction-item-meta">${esc(c.sup)}</span>` : ""}
+          </div>
+        `).join("");
+
+        const crops = asArray(detail?.lspr).map((s) => ({
+          label: `${s.cspr ? `${s.cspr}) ` : ""}${titleCase(s.dspr?.dcc || s.dspr?.ccc || "Subparcela")}${s.dspr?.ip && s.dspr.ip !== "00" ? ` · IP ${s.dspr.ip}` : ""}`,
+          sup: fmtM2(s.dspr?.ssp)
+        }));
+        const cropsBlock = document.getElementById("catCropsBlock");
+        cropsBlock.hidden = crops.length === 0;
+        setText("catCropsBadge", String(crops.length));
+        document.getElementById("catCropsList").innerHTML = crops.map((c) => `
+          <div class="construction-item-row">
+            <span>${esc(c.label)}</span>
+            ${c.sup ? `<span class="construction-item-meta">${esc(c.sup)}</span>` : ""}
+          </div>
+        `).join("");
+      }
+
+      function renderUnitsList(cat) {
+        const block = document.getElementById("catUnitsBlock");
+        const list = document.getElementById("catUnitsList");
+        block.hidden = cat.units.length < 2;
+        setText("catUnitsBadge", String(cat.units.length));
+        list.innerHTML = cat.units.map((u, i) => `
+          <button type="button" class="cat-unit-row${u.rc === state.rc ? " selected" : ""}" data-unit-idx="${i}" title="${esc(u.rc)}">
+            <span class="cat-unit-loc">${esc(u.loc || `Inmueble ${i + 1}`)}</span>
+            <span class="cat-unit-use">${esc(u.uso)}${u.ant ? ` · ${esc(u.ant)}` : ""}</span>
+            <span class="cat-unit-m2">${esc(fmtM2(u.sfc) || "—")}</span>
+          </button>
+        `).join("");
+      }
+
+      function renderCatLinks(cat) {
+        const links = [
+          { href: catSedeUrl(cat, cat.rc14), text: "Ficha en la Sede ↗" },
+          { href: cat.igraf || `https://www1.sedecatastro.gob.es/Cartografia/mapa.aspx?refcat=${encodeURIComponent(cat.rc14)}`, text: "Cartografía ↗" },
+          { href: `https://www1.sedecatastro.gob.es/CYCBienInmueble/OVCConCiud.aspx?del=${encodeURIComponent(cat.del)}&mun=${encodeURIComponent(cat.mun)}&UrbRus=${cat.clase === "RU" ? "R" : "U"}&RefC=${encodeURIComponent(cat.rc14)}`, text: "Consulta descriptiva ↗" }
+        ];
+        document.getElementById("catLinks").innerHTML = links.map((l) =>
+          `<a class="cat-link-pill" href="${esc(l.href)}" target="_blank" rel="noopener">${esc(l.text)}</a>`
+        ).join("");
+      }
+
+      // Valoración rápida con la superficie construida real del inmueble seleccionado
+      function updateQuickValuation(supM2) {
+        const pm2Val = parseFloat(document.getElementById("calcPrecioM2")?.value) || 2850;
+        const supVal = supM2 && supM2 > 0 ? supM2 : (parseFloat(document.getElementById("calcSup")?.value) || 95);
+        const estSale = Math.round(supVal * pm2Val);
+        const estRent = Math.round((estSale * 0.052) / 12);
+        setText("pubEstEurM2", `${Math.round(pm2Val).toLocaleString("es-ES")} €/m²`);
+        setText("pubEstRent", `${estRent.toLocaleString("es-ES")} €/mes`);
+        setText("pubYieldSummary", `Bruta est. 5,2% · ${fmtInt(Math.round(supVal))} m²`);
+        if (supM2 && supM2 > 0) {
+          const calcSup = document.getElementById("calcSup");
+          if (calcSup) {
+            calcSup.value = Math.round(supM2);
+            recalcValuation();
+          }
+        }
+      }
+
+      async function selectCatUnit(idx) {
+        const cat = state.catastro;
+        const unit = cat?.units[idx];
+        if (!unit) return;
+        const seq = inspectQuerySeq;
+        state.rc = unit.rc;
+        syncDataExternalLinks();
+        renderUnitsList(cat);
+        setText("pubConstructionsList", "Consultando construcciones del inmueble...");
+        document.getElementById("pubConstructionsItems").innerHTML = "";
+        try {
+          const dnp = await catDnprc(unit.rc);
+          if (seq !== inspectQuerySeq) return;
+          const bi = dnp.bico?.bi;
+          setText("pubUsoSup", bi?.debi?.luso || unit.uso || "—");
+          setText("pubYear", bi?.debi?.ant || unit.ant || "—");
+          renderConstructions(dnp.bico, `Construcciones · ${unit.loc || unit.rc}`);
+          updateQuickValuation(parseFloat(bi?.debi?.sfc || "") || unit.sfc);
+        } catch (err) {
+          if (seq !== inspectQuerySeq) return;
+          setText("pubConstructionsList", `No se pudo consultar el inmueble (${err.message}).`);
+        }
+      }
+
+      document.getElementById("catUnitsList")?.addEventListener("click", (e) => {
+        const row = e.target.closest("[data-unit-idx]");
+        if (row) selectCatUnit(parseInt(row.getAttribute("data-unit-idx"), 10));
+      });
+
+      document.getElementById("catFachadaImg")?.addEventListener("error", () => {
+        document.getElementById("catFachadaBlock").hidden = true;
+      });
+      document.getElementById("catFachadaImg")?.addEventListener("click", (e) => {
+        window.open(e.currentTarget.src, "_blank", "noopener");
+      });
 
       let inspectQuerySeq = 0;
 
@@ -4198,171 +4635,184 @@
         state.lng = lng;
         if (targetMarker) targetMarker.setLatLng([lat, lng]);
         document.getElementById("dataTopBar")?.classList.remove("expanded");
-
         setDataPopupVisible(true);
 
-        const pubCoords = document.getElementById("pubCoords");
-        const pubDir = document.getElementById("pubDir");
-        const pubMuniProv = document.getElementById("pubMuniProv");
-        const pubRc = document.getElementById("pubRc");
-        const pubYear = document.getElementById("pubYear");
-        const pubSupGrafica = document.getElementById("pubSupGrafica");
-        const pubConstructionsList = document.getElementById("pubConstructionsList");
-        const pubYieldSummary = document.getElementById("pubYieldSummary");
-        const pubEstEurM2 = document.getElementById("pubEstEurM2");
-        const pubEstRent = document.getElementById("pubEstRent");
-
-        if (pubCoords) pubCoords.textContent = `${lat.toFixed(5)}, ${lng.toFixed(5)}`;
-        if (presetRc) {
-          state.rc = presetRc;
-          if (pubRc) pubRc.textContent = presetRc;
-        } else if (pubRc) {
-          pubRc.textContent = "Consultando RC...";
-        }
-        if (pubConstructionsList) {
-          pubConstructionsList.textContent = "Consultando información catastral y características del punto...";
-        }
+        setText("pubCoords", `${lat.toFixed(6)}, ${lng.toFixed(6)}`);
+        resetCatastroPanel();
+        state.rc = "";
+        state.catastro = null;
+        syncDataExternalLinks();
+        setCatStatus("Consultando el Catastro...", "loading");
 
         updateWalkEnvironmentAndDistances(lat, lng, state.municipio);
 
-        try {
-          const res = await fetch(`https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${lat}&lon=${lng}&accept-language=es`);
-          if (res.ok) {
-            const data = await res.json();
-            if (isStale()) return;
+        // Municipio y dirección postal de respaldo (OpenStreetMap) por si el punto no tiene parcela
+        fetch(`https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${lat}&lon=${lng}&accept-language=es`)
+          .then((r) => (r.ok ? r.json() : null))
+          .then((data) => {
+            if (!data || isStale()) return;
             const addr = data.address || {};
-            state.municipio = addr.city || addr.town || addr.village || addr.municipality || DEFAULT_GPS.city;
-            state.provincia = addr.province || addr.state || DEFAULT_GPS.prov;
-            state.direccion = data.display_name ? data.display_name.split(",").slice(0, 3).join(", ") : `${lat.toFixed(5)}, ${lng.toFixed(5)}`;
-            if (pubDir) pubDir.textContent = state.direccion;
-            if (pubMuniProv) pubMuniProv.textContent = `${state.municipio}${state.provincia ? ` (${state.provincia})` : ""}`;
-          }
-        } catch (e) {}
-
-        let detectedYear = "";
-        let detectedArea = "";
-        let detectedUse = "";
-        let constructionEntries = [];
-
-        const extractConstructionsFromText = (rawHtml, rcCode, areaStr, yearStr, useStr) => {
-          const clean = (rawHtml || "").replace(/<[^>]+>/g, "\n").replace(/&nbsp;/gi, " ");
-          const lines = clean.split(/\r?\n/).map((l) => l.replace(/\s+/g, " ").trim()).filter(Boolean);
-          const entries = [];
-
-          for (const line of lines) {
-            if (/construcci[oó]n|planta|escalera|puerta|vivienda|almac[eé]n|garaje|trastero|porche|uso\s*:|destino\s*:/i.test(line)) {
-              const m2Match = line.match(/(\d+(?:[.,]\d+)?)\s*m[2²]/i);
-              entries.push({
-                label: line.slice(0, 95),
-                sup: m2Match ? `${m2Match[1]} m²` : ""
-              });
+            state.municipio = addr.city || addr.town || addr.village || addr.municipality || state.municipio;
+            state.provincia = addr.province || addr.state || state.provincia;
+            if (!state.catastro) {
+              state.direccion = data.display_name ? data.display_name.split(",").slice(0, 3).join(", ") : state.direccion;
+              setText("pubMuniProv", `${state.municipio}${state.provincia ? ` (${state.provincia})` : ""}`);
             }
-          }
+          })
+          .catch(() => {});
 
-          if (!entries.length && (rcCode || areaStr || yearStr || useStr)) {
-            entries.push({
-              label: `${useStr || "Unidad constructiva principal"} · RC ${rcCode || "parcela"}${yearStr ? ` (${yearStr})` : ""}`,
-              sup: areaStr || "Consultar ficha"
-            });
-            entries.push({
-              label: "Plantas, escaleras y anexos catastrales · Detalle oficial en Sede del Catastro",
-              sup: rcCode ? rcCode.slice(0, 14) : "WGS84"
-            });
-          }
-          return entries.slice(0, 6);
-        };
+        let rc14 = "";
+        let requestedRc = (presetRc || "").replace(/\s+/g, "").toUpperCase();
+        if (!RC_REGEX.test(requestedRc)) requestedRc = "";
 
-        if (!presetRc) {
-          // RC de la parcela a partir de las coordenadas (servicio oficial Consulta_RCCOOR)
-          state.rc = "";
-          try {
-            const xmlCoor = await fetchCatastroXml({ op: "rccoor", lat: lat.toFixed(6), lng: lng.toFixed(6) });
+        try {
+          if (requestedRc) {
+            rc14 = requestedRc.slice(0, 14);
+          } else {
+            const found = await catRcFromCoords(lat, lng);
             if (isStale()) return;
-            if (xmlCoor) {
-              const pc1 = (xmlCoor.match(/<pc1>\s*([0-9A-Z]{7})\s*<\/pc1>/i) || [])[1];
-              const pc2 = (xmlCoor.match(/<pc2>\s*([0-9A-Z]{7})\s*<\/pc2>/i) || [])[1];
-              if (pc1 && pc2) state.rc = `${pc1}${pc2}`.toUpperCase();
+            if (!found.rc14) {
+              setCatStatus(found.message || "No hay parcela catastral en este punto.");
+              return;
             }
-          } catch (_) {
-            state.rc = "";
+            rc14 = found.rc14;
           }
-        }
-        constructionEntries = extractConstructionsFromText("", state.rc, detectedArea, detectedYear, detectedUse);
 
-        if (state.rc) {
-          try {
-            const rc14 = state.rc.substring(0, 14);
-            const xmlText = await fetchCatastroXml({ op: "dnprc", rc: rc14 });
-            if (isStale()) return;
-            if (xmlText) {
-              const xmlYear = xmlText.match(/<ant>(\d{4})<\/ant>/i);
-              if (xmlYear && !detectedYear) detectedYear = xmlYear[1];
-              const xmlSup = xmlText.match(/<sfc>(\d+)<\/sfc>/i);
-              if (xmlSup && !detectedArea) detectedArea = `${parseInt(xmlSup[1], 10).toLocaleString("es-ES")} m²`;
-              const xmlUse = xmlText.match(/<luso>([^<]+)<\/luso>/i);
-              if (xmlUse) detectedUse = xmlUse[1].trim();
+          const [dnpRes, parcelRes, buildingRes] = await Promise.allSettled([
+            catDnprc(rc14),
+            catParcel(rc14),
+            catBuilding(rc14)
+          ]);
+          if (isStale()) return;
 
-              const consMatches = [...xmlText.matchAll(/<cons>([\s\S]*?)<\/cons>/gi)];
-              if (consMatches.length > 0) {
-                constructionEntries = consMatches.slice(0, 6).map((m, idx) => {
-                  const block = m[1];
-                  const uso = (block.match(/<lcd>([^<]+)<\/lcd>/i) || block.match(/<luso>([^<]+)<\/luso>/i) || [])[1] || `Construcción ${idx + 1}`;
-                  const escalera = (block.match(/<es>([^<]+)<\/es>/i) || [])[1] || "";
-                  const pta = (block.match(/<pt>([^<]+)<\/pt>/i) || [])[1] || "";
-                  const sup = (block.match(/<stl>(\d+)<\/stl>/i) || [])[1] || "";
-                  const ubParts = [escalera && `Esc. ${escalera}`, pta && `Pt. ${pta}`].filter(Boolean).join(" · ");
-                  return {
-                    label: `${uso.trim()}${ubParts ? ` (${ubParts})` : ""}`,
-                    sup: sup ? `${parseInt(sup, 10).toLocaleString("es-ES")} m²` : ""
-                  };
-                });
-              }
+          if (dnpRes.status !== "fulfilled") {
+            throw dnpRes.reason || new Error("Sin respuesta del Catastro");
+          }
+
+          const cat = catSummarize(rc14, dnpRes.value);
+          const parcel = parcelRes.status === "fulfilled" ? parcelRes.value : null;
+          const building = buildingRes.status === "fulfilled" ? buildingRes.value : null;
+          cat.parcel = parcel;
+          cat.building = building;
+          state.catastro = cat;
+          state.rc = requestedRc && requestedRc.length === 20 ? requestedRc : rc14;
+          state.municipio = titleCase(cat.municipio) || state.municipio;
+          state.provincia = titleCase(cat.provincia) || state.provincia;
+
+          const firstListed = dnpRes.value.lrcdnp ? asArray(dnpRes.value.lrcdnp.rcdnp)[0] : null;
+          const address = cat.direccion || (firstListed ? `${unitAddressFromList(firstListed)} ${cat.municipio}`.trim() : "");
+          state.direccion = address ? titleCase(address) : state.direccion;
+
+          setText("pubDir", address ? titleCase(address) : "—");
+          setText("pubMuniProv", `${titleCase(cat.municipio) || "—"}${cat.provincia ? ` (${titleCase(cat.provincia)})` : ""}`);
+          setText("pubClase", CLASES[cat.clase] || cat.clase || "—");
+          setText("pubSupParcela", fmtM2(parcel?.area ?? cat.supSuelo) || "—");
+
+          const sumUnits = cat.units.reduce((acc, u) => acc + (u.sfc || 0), 0);
+          const builtArea = building?.area || (cat.units.length > 1 ? sumUnits : cat.units[0]?.sfc) || null;
+          setText("pubSupConstruida", fmtM2(builtArea) || "Sin edificar");
+          setText("pubYear", building?.year || cat.units[0]?.ant || "—");
+          setText("pubUsoSup", (cat.units.length === 1 ? cat.units[0].uso : building?.use) || cat.units[0]?.uso || "—");
+
+          const nUnits = building?.units ?? cat.units.length;
+          setText("pubUnits", `${fmtInt(nUnits)} ${nUnits === 1 ? "inmueble" : "inmuebles"}${building?.dwellings ? ` · ${fmtInt(building.dwellings)} ${building.dwellings === 1 ? "vivienda" : "viviendas"}` : ""}`);
+          const floors = [];
+          if (building?.floorsAbove) floors.push(`${building.floorsAbove} sobre rasante`);
+          if (building?.floorsBelow) floors.push(`${building.floorsBelow} bajo rasante`);
+          setText("pubFloors", floors.join(" · ") || "—");
+          if (cat.tipoFinca) setText("pubConstructionsList", cat.tipoFinca);
+
+          if (parcel?.polygons?.length) drawParcel(parcel.polygons);
+
+          const fachadaBlock = document.getElementById("catFachadaBlock");
+          const fachadaImg = document.getElementById("catFachadaImg");
+          if (building?.hasFachada && fachadaImg) {
+            fachadaImg.src = `${CAT_FACHADA_URL}${encodeURIComponent(rc14)}`;
+            fachadaBlock.hidden = false;
+          }
+
+          renderCatLinks(cat);
+          renderUnitsList(cat);
+          syncDataExternalLinks();
+
+          if (cat.singleDetail) {
+            renderConstructions(cat.singleDetail, "Construcciones");
+            updateQuickValuation(cat.units[0]?.sfc);
+          } else {
+            const idx = Math.max(0, cat.units.findIndex((u) => u.rc === state.rc));
+            if (requestedRc.length === 20) {
+              selectCatUnit(idx);
+            } else {
+              setText("pubConstructionsTitle", "Construcciones");
+              setText("pubConstructionsList", `Parcela con ${cat.units.length} inmuebles en división horizontal. Elige uno en la lista de arriba para ver sus construcciones.`);
+              updateQuickValuation(null);
             }
-          } catch (_) {}
-        }
+          }
 
-        if (isStale()) return;
-        syncDataExternalLinks();
+          const partial = [parcelRes, buildingRes].some((r) => r.status !== "fulfilled");
+          setCatStatus(partial ? "Datos del Catastro cargados. Algunos datos del edificio no están disponibles ahora mismo." : "");
+        } catch (err) {
+          if (isStale()) return;
+          setCatStatus(`El Catastro no responde ahora mismo (${err.message || "error"}).`, "error", () => inspectPointData(lat, lng, presetRc));
+        }
+      }
 
-        const pubUsoSup = document.getElementById("pubUsoSup");
-        if (pubUsoSup) {
-          pubUsoSup.textContent = detectedUse || (state.rc ? "Urbano / Catastro" : "Residencial · Consultar");
+      // Centra el punto en la parte del mapa que NO tapa la ficha (izquierda en escritorio, abajo en móvil)
+      function focusDataPoint(lat, lng, zoom) {
+        setDataPopupVisible(true);
+        mainMap.setView([lat, lng], zoom, { animate: false });
+        const box = document.getElementById("leftPublicBox");
+        const mapRect = mainMap.getContainer().getBoundingClientRect();
+        const r = box?.getBoundingClientRect();
+        if (!r || !r.width) return;
+        if (window.innerWidth <= 768) {
+          const freeBottom = r.top;
+          const freeTop = 130;
+          const targetY = (freeTop + freeBottom) / 2;
+          mainMap.panBy([0, mapRect.height / 2 - targetY], { animate: false });
+        } else {
+          const targetX = (r.right + mapRect.width) / 2;
+          mainMap.panBy([mapRect.width / 2 - targetX, 0], { animate: false });
         }
-        if (pubYear) {
-          pubYear.textContent = detectedYear ? `Año ${detectedYear}` : "Consultar en Sede / Catastro";
-        }
-        if (pubSupGrafica) {
-          pubSupGrafica.textContent = detectedArea || `Coord. ${lat.toFixed(4)}, ${lng.toFixed(4)}`;
-        }
+      }
 
-        const pm2Val = parseFloat(document.getElementById("calcPrecioM2")?.value) || 2850;
-        const supVal = parseFloat((detectedArea || "").replace(",", ".")) || (parseFloat(document.getElementById("calcSup")?.value) || 95);
-        const estSale = Math.round(supVal * pm2Val);
-        const estRent = Math.round((estSale * 0.052) / 12);
-        if (pubEstEurM2) pubEstEurM2.textContent = `${Math.round(pm2Val).toLocaleString("es-ES")} €/m²`;
-        if (pubEstRent) pubEstRent.textContent = `${estRent.toLocaleString("es-ES")} €/mes`;
-        if (pubYieldSummary) pubYieldSummary.textContent = `Bruta est. 5,2% · ${Math.round(supVal)} m²`;
-
-        const pubBuildBadge = document.getElementById("pubBuildBadge");
-        const pubConstructionsItems = document.getElementById("pubConstructionsItems");
-        if (pubBuildBadge) {
-          pubBuildBadge.textContent = constructionEntries.length ? `${constructionEntries.length} reg.` : "Catastro / INSPIRE";
+      async function locateByRc(rcRaw) {
+        const rc = rcRaw.replace(/\s+/g, "").toUpperCase();
+        setDataPopupVisible(true);
+        setCatStatus("Buscando la referencia catastral...", "loading");
+        try {
+          const parcel = await catParcel(rc.slice(0, 14));
+          const pt = parcel.ref || parcel.polygons?.[0]?.[0]?.[0];
+          if (!pt) {
+            setCatStatus("No se encontró esa referencia catastral en la cartografía del Catastro.", "error");
+            return;
+          }
+          focusDataPoint(pt[0], pt[1], 19);
+          inspectPointData(pt[0], pt[1], rc);
+        } catch (err) {
+          setCatStatus(`No se pudo localizar la referencia (${err.message}).`, "error", () => locateByRc(rcRaw));
         }
+      }
 
-        if (pubConstructionsList) {
-          pubConstructionsList.textContent = state.rc
-            ? `RC ${state.rc} en ${state.municipio} · Antigüedad: ${detectedYear || "no publicada en WMS"} · Superficie: ${detectedArea || "consultar ficha"}.`
-            : `Punto ${lat.toFixed(5)}, ${lng.toFixed(5)} en ${state.municipio}. Pulsa sobre una parcela catastral para consultar sus construcciones.`;
+      // "41.4938, 2.2945" · "41.4938 2.2945" · "41,4938 2,2945" (también admite lng, lat)
+      function parseCoordsQuery(q) {
+        let a;
+        let b;
+        const t = q.trim();
+        const dotPair = t.match(/^(-?\d+(?:\.\d+)?)\s*[,;\s]\s*(-?\d+(?:\.\d+)?)$/);
+        if (dotPair) {
+          a = parseFloat(dotPair[1]);
+          b = parseFloat(dotPair[2]);
+        } else {
+          const commaPair = t.match(/^(-?\d+(?:,\d+)?)\s*[;\s]\s*(-?\d+(?:,\d+)?)$/);
+          if (!commaPair) return null;
+          a = parseFloat(commaPair[1].replace(",", "."));
+          b = parseFloat(commaPair[2].replace(",", "."));
         }
-
-        if (pubConstructionsItems) {
-          pubConstructionsItems.innerHTML = constructionEntries.map((c) => `
-            <div class="construction-item-row">
-              <span>${esc(c.label)}</span>
-              ${c.sup ? `<span class="construction-item-meta">${esc(c.sup)}</span>` : ""}
-            </div>
-          `).join("");
-        }
+        const inSpain = (lat, lng) => lat >= 27 && lat <= 44.5 && lng >= -19 && lng <= 5;
+        if (inSpain(a, b)) return { lat: a, lng: b };
+        if (inSpain(b, a)) return { lat: b, lng: a };
+        return null;
       }
 
       mainMap.on("click", (e) => {
@@ -4460,6 +4910,23 @@
         if (!rawQ) return;
         dataTopBar?.classList.remove("expanded");
 
+        // 1) Referencia catastral (14 o 20 caracteres)
+        const compact = rawQ.replace(/\s+/g, "").toUpperCase();
+        if (RC_REGEX.test(compact)) {
+          locateByRc(compact);
+          return;
+        }
+
+        // 2) Coordenadas
+        const coords = parseCoordsQuery(rawQ);
+        if (coords) {
+          focusDataPoint(coords.lat, coords.lng, 19);
+          inspectPointData(coords.lat, coords.lng);
+          return;
+        }
+
+        // 3) Dirección o municipio
+
         try {
           const res = await fetch(`https://nominatim.openstreetmap.org/search?format=jsonv2&countrycodes=es&limit=1&q=${encodeURIComponent(rawQ)}`);
           if (res.ok) {
@@ -4467,7 +4934,7 @@
             if (items?.length > 0) {
               const lat = parseFloat(items[0].lat);
               const lng = parseFloat(items[0].lon);
-              mainMap.setView([lat, lng], 18);
+              focusDataPoint(lat, lng, 19);
               inspectPointData(lat, lng);
               return;
             }
