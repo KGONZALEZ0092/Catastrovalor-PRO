@@ -895,21 +895,34 @@
     }
 
     @media (max-width: 768px) {
+      /* En móvil la ficha es un panel inferior a ancho completo:
+         deja visible la parte superior del mapa para seguir pinchando parcelas */
       #leftPublicBox {
         left: 8px;
-        right: auto;
-        top: 128px;
+        right: 8px;
+        top: auto;
         bottom: 64px;
-        width: calc(50vw - 12px);
-        max-width: calc(50vw - 12px);
-        height: auto;
-        max-height: calc(100vh - 192px);
+        width: auto;
+        max-width: none;
+        height: 52vh;
+        height: 52dvh;
+        max-height: calc(100vh - 200px);
         padding: 10px;
-        font-size: 1.34em;
+        font-size: 1em;
+        border-radius: 18px 18px 14px 14px;
       }
       body.mode-data .data-top-bar.expanded ~ #leftPublicBox {
-        top: 238px;
-        max-height: calc(100vh - 302px);
+        top: auto;
+        max-height: calc(100vh - 310px);
+      }
+      #leftPublicBox .rc-row {
+        flex-wrap: wrap;
+      }
+      #leftPublicBox .btn-tramite {
+        white-space: normal;
+        line-height: 1.2;
+        font-size: 0.76rem;
+        padding: 7px 6px;
       }
     }
 
@@ -3741,7 +3754,55 @@
         renderWalkAndDistancesCards(buckets, nearestTownhall, nearestRail, nearestCoast, nearestMainRoad, cityName);
       }
 
+      // =====================================================================
+      // ACCESO AL CATASTRO: PRIMERO VÍA PROXY PROPIO (/api/Catastro) Y,
+      // SI NO ESTÁ DISPONIBLE (p. ej. abriendo el HTML en local), DIRECTO A OVC
+      // =====================================================================
+      const CATASTRO_PROXY_URL = "/api/Catastro";
+      const OVC_DIRECT_BASE = "https://ovc.catastro.meh.es/ovcservweb/OVCSWLocalizacionRC";
+      let catastroProxyAvailable = location.protocol.startsWith("http");
+
+      const looksLikeCatastroXml = (text) => /<consulta_|catastro\.meh\.es/i.test(text || "");
+
+      function buildDirectCatastroUrl(params) {
+        if (params.op === "rccoor") {
+          return `${OVC_DIRECT_BASE}/OVCCoordenadas.asmx/Consulta_RCCOOR?SRS=EPSG:4326&Coordenada_X=${encodeURIComponent(params.lng)}&Coordenada_Y=${encodeURIComponent(params.lat)}`;
+        }
+        return `${OVC_DIRECT_BASE}/OVCCallejero.asmx/Consulta_DNPRC?Provincia=&Municipio=&RC=${encodeURIComponent(params.rc)}`;
+      }
+
+      async function fetchTextWithTimeout(url, ms) {
+        const ctrl = new AbortController();
+        const timer = setTimeout(() => ctrl.abort(), ms);
+        try {
+          const res = await fetch(url, { signal: ctrl.signal });
+          return { ok: res.ok, status: res.status, text: await res.text() };
+        } finally {
+          clearTimeout(timer);
+        }
+      }
+
+      async function fetchCatastroXml(params) {
+        if (catastroProxyAvailable) {
+          try {
+            const r = await fetchTextWithTimeout(`${CATASTRO_PROXY_URL}?${new URLSearchParams(params)}`, 14000);
+            if (r.ok && looksLikeCatastroXml(r.text)) return r.text;
+            // Si /api/Catastro no existe en este despliegue (404/405 o devuelve la propia página), dejamos de intentarlo
+            if (r.status === 404 || r.status === 405 || /Viviendia/.test(r.text)) catastroProxyAvailable = false;
+          } catch (_) {}
+        }
+        try {
+          const r = await fetchTextWithTimeout(buildDirectCatastroUrl(params), 12000);
+          if (r.ok && looksLikeCatastroXml(r.text)) return r.text;
+        } catch (_) {}
+        return "";
+      }
+
+      let inspectQuerySeq = 0;
+
       async function inspectPointData(lat, lng, presetRc = "") {
+        const inspectSeq = ++inspectQuerySeq;
+        const isStale = () => inspectSeq !== inspectQuerySeq;
         state.lat = lat;
         state.lng = lng;
         if (targetMarker) targetMarker.setLatLng([lat, lng]);
@@ -3777,6 +3838,7 @@
           const res = await fetch(`https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${lat}&lon=${lng}&accept-language=es`);
           if (res.ok) {
             const data = await res.json();
+            if (isStale()) return;
             const addr = data.address || {};
             state.municipio = addr.city || addr.town || addr.village || addr.municipality || DEFAULT_GPS.city;
             state.provincia = addr.province || addr.state || DEFAULT_GPS.prov;
@@ -3820,42 +3882,28 @@
         };
 
         if (!presetRc) {
+          // RC de la parcela a partir de las coordenadas (servicio oficial Consulta_RCCOOR)
+          state.rc = "";
           try {
-            const pt = mainMap.latLngToContainerPoint([lat, lng]);
-            const sz = mainMap.getSize();
-            const b = mainMap.getBounds();
-            const bbox = `${b.getWest()},${b.getSouth()},${b.getEast()},${b.getNorth()}`;
-            const catUrl = `https://ovc.catastro.meh.es/Cartografia/WMS/ServidorWMS.aspx?SERVICE=WMS&VERSION=1.1.1&REQUEST=GetFeatureInfo&LAYERS=Catastro&QUERY_LAYERS=Catastro&STYLES=&BBOX=${bbox}&FEATURE_COUNT=1&HEIGHT=${sz.y}&WIDTH=${sz.x}&FORMAT=image/png&INFO_FORMAT=text/html&SRS=EPSG:4326&X=${Math.round(pt.x)}&Y=${Math.round(pt.y)}`;
-            const resCat = await fetch(catUrl);
-            if (resCat.ok) {
-              const html = await resCat.text();
-              const matchRc = html.match(/\b([0-9]{7}[A-Z0-9]{7}(?:[0-9]{4}[A-Z]{2})?)\b/i);
-              state.rc = matchRc ? matchRc[1].toUpperCase() : "";
-
-              const plainText = html.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();
-              const yearMatch = plainText.match(/\b(19\d{2}|20\d{2})\b/);
-              if (yearMatch) detectedYear = yearMatch[1];
-              const areaMatch = plainText.match(/(\d+(?:[.,]\d+)?)\s*m[2²]/i);
-              if (areaMatch) detectedArea = `${areaMatch[1]} m²`;
-              if (/r[uú]stica/i.test(plainText)) detectedUse = "Rústico · Catastro";
-              else if (/urbana|residencial|solar/i.test(plainText)) detectedUse = "Urbano / Residencial";
-
-              constructionEntries = extractConstructionsFromText(html, state.rc, detectedArea, detectedYear, detectedUse);
+            const xmlCoor = await fetchCatastroXml({ op: "rccoor", lat: lat.toFixed(6), lng: lng.toFixed(6) });
+            if (isStale()) return;
+            if (xmlCoor) {
+              const pc1 = (xmlCoor.match(/<pc1>\s*([0-9A-Z]{7})\s*<\/pc1>/i) || [])[1];
+              const pc2 = (xmlCoor.match(/<pc2>\s*([0-9A-Z]{7})\s*<\/pc2>/i) || [])[1];
+              if (pc1 && pc2) state.rc = `${pc1}${pc2}`.toUpperCase();
             }
-          } catch (e) {
+          } catch (_) {
             state.rc = "";
           }
-        } else {
-          constructionEntries = extractConstructionsFromText("", state.rc, detectedArea, detectedYear, detectedUse);
         }
+        constructionEntries = extractConstructionsFromText("", state.rc, detectedArea, detectedYear, detectedUse);
 
         if (state.rc) {
           try {
             const rc14 = state.rc.substring(0, 14);
-            const ovcUrl = `https://ovc.catastro.meh.es/ovcservweb/OVCSWCallejero/OVCCallejero.asmx/Consulta_DNPRC?Provincia=&Municipio=&RC=${encodeURIComponent(rc14)}`;
-            const resOvc = await fetch(ovcUrl);
-            if (resOvc.ok) {
-              const xmlText = await resOvc.text();
+            const xmlText = await fetchCatastroXml({ op: "dnprc", rc: rc14 });
+            if (isStale()) return;
+            if (xmlText) {
               const xmlYear = xmlText.match(/<ant>(\d{4})<\/ant>/i);
               if (xmlYear && !detectedYear) detectedYear = xmlYear[1];
               const xmlSup = xmlText.match(/<sfc>(\d+)<\/sfc>/i);
@@ -3882,6 +3930,7 @@
           } catch (_) {}
         }
 
+        if (isStale()) return;
         syncDataExternalLinks();
 
         const pubUsoSup = document.getElementById("pubUsoSup");
