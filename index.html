@@ -1467,6 +1467,8 @@
       margin: 3px 0;
     }
 
+    .val-error { color: #fca5a5 !important; font-weight: 700; }
+
     .compare-item {
       background: var(--bg-card);
       border: 1px solid rgba(148, 163, 184, 0.16);
@@ -2497,16 +2499,16 @@
         <div class="data-extra-block">
           <div class="data-extra-heading">
             <span>Rentabilidad y estimación rápida</span>
-            <span class="mini-pill-tag" id="pubYieldSummary">Bruta est. 5,2%</span>
+            <span class="mini-pill-tag" id="pubYieldSummary">Selecciona una parcela</span>
           </div>
           <div class="popup-grid-2">
             <div class="data-cell" style="padding:6px 8px;">
               <div class="data-label">Precio €/m² de la zona</div>
-              <div class="data-value" id="pubEstEurM2">2.850 €/m²</div>
+              <div class="data-value" id="pubEstEurM2">—</div>
             </div>
             <div class="data-cell" style="padding:6px 8px;">
               <div class="data-label">Alquiler mensual est.</div>
-              <div class="data-value" id="pubEstRent">1.235 €/mes</div>
+              <div class="data-value" id="pubEstRent">—</div>
             </div>
           </div>
           <div class="banner-body" id="pubUrbanNote">
@@ -2549,11 +2551,11 @@
       <div class="form-grid-2">
         <div class="field-col">
           <label for="calcSup">Superficie const. (m²)</label>
-          <input type="number" id="calcSup" class="p-input" value="95" min="10" max="50000" />
+          <input type="number" id="calcSup" class="p-input" min="1" max="100000" step="any" inputmode="decimal" placeholder="Ej. 95" />
         </div>
         <div class="field-col">
           <label for="calcPrecioM2">Precio medio zona (€/m²)</label>
-          <input type="number" id="calcPrecioM2" class="p-input" value="2850" min="100" max="25000" />
+          <input type="number" id="calcPrecioM2" class="p-input" min="1" max="50000" step="any" inputmode="decimal" placeholder="Ej. 2.850" />
         </div>
         <div class="field-col">
           <label for="calcEstado">Estado conservación</label>
@@ -2566,8 +2568,8 @@
         <div class="field-col">
           <label for="calcExtra">Extras (garaje/terraza)</label>
           <select id="calcExtra" class="p-select">
-            <option value="1.00">Sin extras</option>
-            <option value="1.06" selected>Terraza o Garaje (+6%)</option>
+            <option value="1.00" selected>Sin extras</option>
+            <option value="1.06">Terraza o Garaje (+6%)</option>
             <option value="1.12">Ambos + Ascensor (+12%)</option>
           </select>
         </div>
@@ -2575,13 +2577,13 @@
 
       <div class="val-box">
         <div style="font-size:0.72rem;color:var(--accent-light);font-weight:700;">Valor de mercado estimado</div>
-        <div class="val-total" id="valEstimatedTotal">286.995 €</div>
-        <div style="font-size:0.7rem;color:#cbd5e1;" id="valRangeText">Horquilla: 272.645 € – 301.345 €</div>
+        <div class="val-total" id="valEstimatedTotal">—</div>
+        <div style="font-size:0.7rem;color:#cbd5e1;" id="valRangeText">Introduce superficie y precio por m²</div>
       </div>
 
       <div style="display:flex;gap:6px;">
         <button type="button" class="btn-accent" style="flex:1;" id="btnAddCompare">+ Guardar en comparador</button>
-        <button type="button" class="btn-mini-pill" id="btnClearCompare">Limpiar</button>
+        <button type="button" class="btn-mini-pill" id="btnClearCompare" title="Vuelve a los datos de la parcela seleccionada">↺ Restablecer</button>
       </div>
 
       <div style="font-size:0.75rem;font-weight:800;color:#cbd5e1;">Inmuebles guardados</div>
@@ -2855,8 +2857,8 @@
 
       function formatAreaReadable(m2) {
         if (!Number.isFinite(m2) || m2 <= 0) return "0 m²";
-        if (m2 < 10000) return `${Math.round(m2).toLocaleString("es-ES")} m²`;
-        return `${(m2 / 10000).toLocaleString("es-ES", { maximumFractionDigits: 2 })} ha (${Math.round(m2).toLocaleString("es-ES")} m²)`;
+        if (m2 < 10000) return `${Math.round(m2).toLocaleString("es-ES", { useGrouping: "always" })} m²`;
+        return `${(m2 / 10000).toLocaleString("es-ES", { useGrouping: "always", maximumFractionDigits: 2 })} ha (${Math.round(m2).toLocaleString("es-ES", { useGrouping: "always" })} m²)`;
       }
 
       function haversineMeters(lat1, lon1, lat2, lon2) {
@@ -3414,7 +3416,7 @@
 
       function formatPrice(item) {
         const val = Number(item.price) || 0;
-        const formatted = val.toLocaleString("es-ES");
+        const formatted = val.toLocaleString("es-ES", { useGrouping: "always" });
         return item.op === "alquilar" ? `${formatted} €/mes` : `${formatted} €`;
       }
 
@@ -3550,7 +3552,7 @@
         activeCarouselIdx = 0;
         const isFav = favoriteIds.has(item.id);
         const displayLocation = item.hideExactAddress ? item.zone : (item.exactAddress || item.zone);
-        const eurM2 = item.area > 0 ? Math.round(item.price / item.area).toLocaleString("es-ES") : "-";
+        const eurM2 = item.area > 0 ? Math.round(item.price / item.area).toLocaleString("es-ES", { useGrouping: "always" }) : "-";
         const isOwner = Boolean(sb && currentUser && item.ownerId === currentUser.id);
 
         box.innerHTML = `
@@ -4554,6 +4556,28 @@
         return best;
       }
 
+      function resetWalk(msg) {
+        walkQuerySeq++;
+        state.walk = null;
+        setText("pubWalkBadge", "—");
+        setText("pubWalkSummary", msg);
+        const grid = document.getElementById("pubWalkGrid");
+        if (grid) grid.innerHTML = "";
+        const dist = document.getElementById("pubKeyDistances");
+        if (dist) dist.innerHTML = "";
+      }
+
+      // Bloques que dependen de la parcela: se vacían con un mensaje cuando no hay parcela (mar, error...)
+      function setNoParcelBlocks(msg) {
+        ["afeccionesList", "urbanList", "marketList", "entornoList"].forEach((id) => {
+          const el = document.getElementById(id);
+          if (el) el.innerHTML = `<div class="afeccion-row muted">${esc(msg)}</div>`;
+        });
+        ["afeccionesBadge", "marketBadge", "entornoBadge"].forEach((id) => setText(id, "—"));
+        resetWalk(msg);
+        updateQuickValuation(null);
+      }
+
       async function updateWalkEnvironmentAndDistances(lat, lng, cityName) {
         const reqId = ++walkQuerySeq;
         const walkBadge = document.getElementById("pubWalkBadge");
@@ -4646,7 +4670,7 @@
       const RC_REGEX = /^[0-9A-Z]{14}([0-9A-Z]{6})?$/;
 
       const asArray = (x) => (x == null ? [] : Array.isArray(x) ? x : [x]);
-      const fmtInt = (n) => Number(n).toLocaleString("es-ES");
+      const fmtInt = (n) => Number(n).toLocaleString("es-ES", { useGrouping: "always" });
       const fmtM2 = (n) => (Number.isFinite(Number(n)) && Number(n) > 0 ? `${fmtInt(Math.round(Number(n)))} m²` : "");
       const rcFromObj = (rc) => rc ? `${rc.pc1 || ""}${rc.pc2 || ""}${rc.car || ""}${rc.cc1 || ""}${rc.cc2 || ""}` : "";
       const titleCase = (t) => String(t || "").toLowerCase().replace(/(^|[\s(/-])(\p{L})/gu, (m, a, b) => a + b.toUpperCase());
@@ -4708,7 +4732,12 @@
       async function catDnprc(rc) {
         const data = await catFetch(`${CAT_JSON_BASE}/COVCCallejero.svc/json/Consulta_DNPRC?RefCat=${encodeURIComponent(rc)}`);
         const r = data?.consulta_dnprcResult;
-        if (!r || r.control?.cuerr) throw new Error(catErrorText(r) || "Referencia catastral no encontrada");
+        if (!r || r.control?.cuerr) {
+          // Respuesta válida del Catastro, pero la referencia no existe: no es un fallo de sus servidores
+          const e = new Error(catErrorText(r) || "Referencia catastral no encontrada");
+          if (r) e.notFound = true;
+          throw e;
+        }
         return r;
       }
 
@@ -4890,6 +4919,8 @@
         document.getElementById("catUnitsBlock").hidden = true;
         document.getElementById("catCropsBlock").hidden = true;
         document.getElementById("catFachadaBlock").hidden = true;
+        const fImg = document.getElementById("catFachadaImg");
+        if (fImg) fImg.removeAttribute("src");
         document.getElementById("catLinks").innerHTML = "";
         document.getElementById("catUnitsList").innerHTML = "";
         document.getElementById("catCropsList").innerHTML = "";
@@ -4960,15 +4991,32 @@
       }
 
       // Valoración rápida con la superficie construida real del inmueble seleccionado
+      // Estimación rápida: solo con datos del punto actual. El alquiler sale del índice oficial (SERPAVI),
+      // el mismo que usa el bloque de mercado; si aquí no hay índice, se indica que es un supuesto del 5,2 %.
       function updateQuickValuation(supM2) {
         if (supM2 && supM2 > 0) state.valSup = supM2;
-        const pm2Val = state.market?.price || parseFloat(document.getElementById("calcPrecioM2")?.value) || 2850;
-        const supVal = supM2 && supM2 > 0 ? supM2 : (parseFloat(document.getElementById("calcSup")?.value) || 95);
-        const estSale = Math.round(supVal * pm2Val);
-        const estRent = Math.round((estSale * 0.052) / 12);
-        setText("pubEstEurM2", `${Math.round(pm2Val).toLocaleString("es-ES")} €/m²`);
-        setText("pubEstRent", `${estRent.toLocaleString("es-ES")} €/mes`);
-        setText("pubYieldSummary", `Bruta est. 5,2% · ${fmtInt(Math.round(supVal))} m²`);
+        const sup = state.catastro && state.valSup > 0 ? state.valSup : null;
+        const pm2 = state.market?.price || null;
+        const re = state.rentEst;
+        setText("pubEstEurM2", pm2 ? `${fmtInt(Math.round(pm2))} €/m²` : "—");
+        let rent = "—";
+        let summary;
+        if (!state.catastro) {
+          summary = state.noParcel ? "Sin parcela en este punto" : "Selecciona una parcela";
+        } else if (!sup) {
+          summary = state.catastro.units?.length > 1 ? "Elige un inmueble de la lista" : "Sin superficie construida";
+        } else if (re && re.rate) {
+          const monthly = sup * re.rate;
+          rent = `${fmtInt(Math.round(monthly / 10) * 10)} €/mes`;
+          summary = pm2 ? `Bruta ${fmtDec(((monthly * 12) / (sup * pm2)) * 100)} % · índice oficial` : "Alquiler: índice oficial";
+        } else if (re === false && pm2) {
+          rent = `≈ ${fmtInt(Math.round((sup * pm2 * 0.052) / 12 / 10) * 10)} €/mes`;
+          summary = "Supuesto: 5,2 % bruto (sin índice oficial aquí)";
+        } else {
+          summary = "Calculando…";
+        }
+        setText("pubEstRent", rent);
+        setText("pubYieldSummary", `${summary}${sup ? ` · ${fmtInt(Math.round(sup))} m²` : ""}`);
         if (supM2 && supM2 > 0) {
           const calcSup = document.getElementById("calcSup");
           if (calcSup) {
@@ -4976,6 +5024,16 @@
             recalcValuation();
           }
         }
+      }
+
+      // Año: el del edificio (INSPIRE) es el de construcción; el del inmueble (antigüedad catastral)
+      // puede reflejar una reforma. Se muestran los dos rotulados si no coinciden.
+      function yearText(buildingYear, unitAnt) {
+        const b = /^\d{4}$/.test(String(buildingYear || "")) ? String(buildingYear) : "";
+        const u = /^\d{4}$/.test(String(unitAnt || "")) ? String(unitAnt) : "";
+        if (b && u && b !== u) return `${b} (construcción) · ${u} (antigüedad catastral)`;
+        if (b) return b;
+        return u ? `${u} (antigüedad catastral)` : "—";
       }
 
       async function selectCatUnit(idx) {
@@ -4993,7 +5051,7 @@
           if (seq !== inspectQuerySeq) return;
           const bi = dnp.bico?.bi;
           setText("pubUsoSup", bi?.debi?.luso || unit.uso || "—");
-          setText("pubYear", bi?.debi?.ant || unit.ant || "—");
+          setText("pubYear", yearText(cat.building?.year, bi?.debi?.ant || unit.ant));
           renderConstructions(dnp.bico, `Construcciones · ${unit.loc || unit.rc}`);
           updateQuickValuation(parseFloat(bi?.debi?.sfc || "") || unit.sfc);
         } catch (err) {
@@ -5034,14 +5092,23 @@
         resetAfecciones();
         resetMarket();
         resetEntorno();
+        resetWalk("Esperando los datos de la parcela...");
         state.valSup = null;
         state.rc = "";
         state.catastro = null;
+        state.noParcel = false;
+        state.municipio = "";
+        state.provincia = "";
         state.direccion = `Punto ${lat.toFixed(5)}, ${lng.toFixed(5)}`;
+        updateQuickValuation(null);
+        const calcSupEl = document.getElementById("calcSup");
+        const calcPm2El = document.getElementById("calcPrecioM2");
+        if (calcSupEl) calcSupEl.value = "";
+        if (calcPm2El) calcPm2El.value = "";
+        recalcValuation();
         syncDataExternalLinks();
         setCatStatus("Consultando el Catastro...", "loading");
-
-        updateWalkEnvironmentAndDistances(lat, lng, state.municipio);
+        let notFound = false;
 
         // Municipio y dirección postal de respaldo (OpenStreetMap) por si el punto no tiene parcela
         fetch(`https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${lat}&lon=${lng}&accept-language=es`)
@@ -5049,11 +5116,12 @@
           .then((data) => {
             if (!data || isStale()) return;
             const addr = data.address || {};
-            state.municipio = addr.city || addr.town || addr.village || addr.municipality || state.municipio;
-            state.provincia = addr.province || addr.state || state.provincia;
-            if (!state.catastro) {
+            if (data.error || state.noParcel) return;
+            state.municipio = state.municipio || addr.city || addr.town || addr.village || addr.municipality || "";
+            state.provincia = state.provincia || addr.province || addr.state || "";
+            if (!state.catastro && state.municipio) {
               state.direccion = data.display_name ? data.display_name.split(",").slice(0, 3).join(", ") : state.direccion;
-              setText("pubMuniProv", `${state.municipio}${state.provincia ? ` (${state.provincia})` : ""}`);
+              setText("pubMuniProv", `${state.municipio}${state.provincia ? ` (${state.provincia})` : ""} · según OpenStreetMap`);
             }
           })
           .catch(() => {});
@@ -5072,6 +5140,8 @@
             const found = await catRcFromCoords(lat, lng);
             if (isStale()) return;
             if (!found.rc14) {
+              state.noParcel = true;
+              setText("pubMuniProv", "—");
               setCatStatus(found.message || "No hay parcela catastral en este punto.");
               return;
             }
@@ -5111,7 +5181,7 @@
           const sumUnits = cat.units.reduce((acc, u) => acc + (u.sfc || 0), 0);
           const builtArea = building?.area || (cat.units.length > 1 ? sumUnits : cat.units[0]?.sfc) || null;
           setText("pubSupConstruida", fmtM2(builtArea) || "Sin edificar");
-          setText("pubYear", building?.year || cat.units[0]?.ant || "—");
+          setText("pubYear", yearText(building?.year, cat.units.length === 1 ? cat.units[0]?.ant : ""));
           setText("pubUsoSup", (cat.units.length === 1 ? cat.units[0].uso : building?.use) || cat.units[0]?.uso || "—");
 
           const nUnits = building?.units ?? cat.units.length;
@@ -5156,6 +5226,11 @@
           setCatStatus(partial ? "Datos del Catastro cargados. Algunos datos del edificio no están disponibles ahora mismo." : "");
         } catch (err) {
           if (isStale()) return;
+          if (err?.notFound) {
+            notFound = true;
+            setCatStatus(`El Catastro no tiene esa referencia catastral (${err.message}). Revisa que esté bien escrita.`, "error");
+            return;
+          }
           const willRetry = autoTry < 2;
           setCatStatus(
             `El Catastro ${catErrorMessage(err)} ahora mismo. Es un fallo de los servidores del Catastro (Hacienda), no de Viviendia: el resto de datos de la zona se cargan igualmente.${willRetry ? " Lo volveremos a intentar solos en 30 s." : ""}`,
@@ -5170,9 +5245,14 @@
         } finally {
           if (!isStale()) {
             syncDataTools();
-            loadAfecciones(afPoint[0], afPoint[1]);
-            loadMarket(afPoint[0], afPoint[1]);
-            loadEntorno(afPoint[0], afPoint[1]);
+            if (state.noParcel || notFound) {
+              setNoParcelBlocks(state.noParcel ? "Sin parcela en este punto." : "Sin datos: la referencia no existe.");
+            } else {
+              loadAfecciones(afPoint[0], afPoint[1]);
+              loadMarket(afPoint[0], afPoint[1]);
+              loadEntorno(afPoint[0], afPoint[1]);
+              updateWalkEnvironmentAndDistances(lat, lng, state.municipio);
+            }
           }
         }
       }
@@ -5196,6 +5276,33 @@
         }
       }
 
+      // Error de búsqueda: retira la ficha anterior para que no parezca el resultado
+      function clearDataPoint(msg) {
+        inspectQuerySeq++;
+        setDataPopupVisible(true);
+        resetCatastroPanel();
+        resetAfecciones();
+        resetMarket();
+        resetEntorno();
+        state.catastro = null;
+        state.rc = "";
+        state.valSup = null;
+        state.noParcel = false;
+        state.municipio = "";
+        state.provincia = "";
+        state.direccion = "";
+        setText("pubCoords", "—");
+        ["calcSup", "calcPrecioM2"].forEach((id) => {
+          const el = document.getElementById(id);
+          if (el) el.value = "";
+        });
+        recalcValuation();
+        setNoParcelBlocks("Sin parcela seleccionada.");
+        syncDataExternalLinks();
+        syncDataTools();
+        setCatStatus(msg, "error");
+      }
+
       async function locateByRc(rcRaw) {
         const rc = rcRaw.replace(/\s+/g, "").toUpperCase();
         setDataPopupVisible(true);
@@ -5204,13 +5311,14 @@
           const parcel = await catParcel(rc.slice(0, 14));
           const pt = parcel.ref || parcel.polygons?.[0]?.[0]?.[0];
           if (!pt) {
-            setCatStatus("No se encontró esa referencia catastral en la cartografía del Catastro.", "error");
+            clearDataPoint(`No existe la referencia catastral ${rc} en la cartografía del Catastro. Revisa que esté bien escrita.`);
             return;
           }
           focusDataPoint(pt[0], pt[1], 19);
           inspectPointData(pt[0], pt[1], rc);
         } catch (err) {
-          setCatStatus(`No se pudo localizar la referencia (${err.message}).`, "error", () => locateByRc(rcRaw));
+          clearDataPoint(`No se pudo localizar la referencia ${rc}: el Catastro ${catErrorMessage(err)}.`);
+          setCatStatus(`No se pudo localizar la referencia ${rc}: el Catastro ${catErrorMessage(err)}.`, "error", () => locateByRc(rcRaw));
         }
       }
 
@@ -5231,8 +5339,8 @@
         }
         const inSpain = (lat, lng) => lat >= 27 && lat <= 44.5 && lng >= -19 && lng <= 5;
         if (inSpain(a, b)) return { lat: a, lng: b };
-        if (inSpain(b, a)) return { lat: b, lng: a };
-        return null;
+        if (inSpain(b, a)) return { lat: b, lng: a, swapped: true };
+        return { invalid: true };
       }
 
       mainMap.on("click", (e) => {
@@ -5308,7 +5416,11 @@
 
       async function runDataSearch() {
         const rawQ = (document.getElementById("inpDataSearch")?.value || "").trim();
-        if (!rawQ) return;
+        if (!rawQ) {
+          showToast("Escribe una dirección, una referencia catastral o unas coordenadas");
+          document.getElementById("inpDataSearch")?.focus();
+          return;
+        }
         dataTopBar?.classList.remove("expanded");
 
         // 1) Referencia catastral (14 o 20 caracteres)
@@ -5320,7 +5432,12 @@
 
         // 2) Coordenadas
         const coords = parseCoordsQuery(rawQ);
+        if (coords?.invalid) {
+          clearDataPoint(`Coordenadas no válidas: «${rawQ}» no está en España. Usa latitud, longitud (por ejemplo 41.4938, 2.2945).`);
+          return;
+        }
         if (coords) {
+          if (coords.swapped) showToast(`Coordenadas invertidas: se ha usado latitud ${coords.lat}, longitud ${coords.lng}`);
           focusDataPoint(coords.lat, coords.lng, 19);
           inspectPointData(coords.lat, coords.lng);
           return;
@@ -5340,7 +5457,7 @@
               return;
             }
           }
-          showToast("No se encontró la ubicación en España");
+          clearDataPoint(`No se encontró «${rawQ}» en España. Prueba con calle, número y municipio.`);
         } catch (e) {
           showToast("Error al buscar ubicación");
         }
@@ -5607,7 +5724,17 @@
       document.getElementById("btnCertEnergetico")?.addEventListener("click", showCertificadoEnergetico);
 
       document.getElementById("btnInformePdf")?.addEventListener("click", () => {
-        const estPrice = document.getElementById("valEstimatedTotal")?.textContent || "Consultar";
+        if (!state.catastro) {
+          openTramiteModal(`${modalHead("📄 Informe de la parcela", "")}
+            <div class="tram-card">
+              <p><strong>No hay ninguna ficha catastral cargada.</strong> ${state.noParcel ? "En este punto no hay parcela." : "Pincha una parcela en el mapa o búscala por dirección o referencia catastral."}</p>
+              <p>El informe solo se genera con una parcela, para no mezclar datos de otro lugar.</p>
+              <div class="tram-actions"><button type="button" class="tram-btn" data-close-modal>Entendido</button></div>
+            </div>`);
+          return;
+        }
+        const est = state.valSup > 0 && state.market?.price ? Math.round((state.valSup * state.market.price) / 1000) * 1000 : null;
+        const estPrice = est ? `${fmtInt(est)} €` : "Sin datos suficientes";
         const reportModal = document.getElementById("reportModal");
         const reportBox = document.getElementById("reportModalContent");
         if (!reportModal || !reportBox) return;
@@ -5722,19 +5849,43 @@
       document.getElementById("btnDataMobileValor")?.addEventListener("click", () => techDrawer?.classList.toggle("open"));
       document.getElementById("btnCloseTech")?.addEventListener("click", () => techDrawer?.classList.remove("open"));
 
+      // Lee un número aceptando coma decimal; null si está vacío o no es un número
+      function readNum(id) {
+        const el = document.getElementById(id);
+        if (!el) return null;
+        if (el.validity?.badInput) return NaN;
+        const raw = String(el.value ?? "").trim().replace(",", ".");
+        if (!raw) return null;
+        const n = Number(raw);
+        return Number.isFinite(n) ? n : NaN;
+      }
       function recalcValuation() {
-        const sup = parseFloat(document.getElementById("calcSup")?.value) || 0;
-        const pm2 = parseFloat(document.getElementById("calcPrecioM2")?.value) || 0;
+        const sup = readNum("calcSup");
+        const pm2 = readNum("calcPrecioM2");
         const est = parseFloat(document.getElementById("calcEstado")?.value) || 1;
         const ext = parseFloat(document.getElementById("calcExtra")?.value) || 1;
-        const total = Math.round(sup * pm2 * est * ext);
-        const low = Math.round(total * 0.95);
-        const high = Math.round(total * 1.05);
         const elTot = document.getElementById("valEstimatedTotal");
         const elRng = document.getElementById("valRangeText");
-        if (elTot) elTot.textContent = `${total.toLocaleString("es-ES")} €`;
-        if (elRng) elRng.textContent = `Horquilla: ${low.toLocaleString("es-ES")} € – ${high.toLocaleString("es-ES")} €`;
+        const err = (field, v) => (v == null ? `Introduce ${field}` : Number.isNaN(v) ? `${field[0].toUpperCase()}${field.slice(1)}: no es un número` : v <= 0 ? `${field[0].toUpperCase()}${field.slice(1)} debe ser mayor que 0` : "");
+        const msg = err("la superficie", sup) || err("el precio por m²", pm2);
+        state.calcValuation = null;
+        if (msg) {
+          if (elTot) elTot.textContent = "—";
+          if (elRng) {
+            elRng.textContent = msg;
+            elRng.classList.toggle("val-error", sup != null && pm2 != null);
+          }
+          return;
+        }
+        const total = Math.round(sup * pm2 * est * ext);
+        state.calcValuation = { sup, pm2, total };
+        if (elTot) elTot.textContent = `${fmtInt(total)} €`;
+        if (elRng) {
+          elRng.classList.remove("val-error");
+          elRng.textContent = `Horquilla: ${fmtInt(Math.round(total * 0.95))} € – ${fmtInt(Math.round(total * 1.05))} €`;
+        }
       }
+
 
       ["calcSup", "calcPrecioM2", "calcEstado", "calcExtra"].forEach((id) => {
         document.getElementById(id)?.addEventListener("input", recalcValuation);
@@ -5796,12 +5947,34 @@
         };
       }
 
-      function addToCompare() {
-        if (!state.catastro && !state.rc) {
+      function addToCompare(opts = {}) {
+        const cv = state.calcValuation;
+        if (opts.manual && !cv) {
+          showToast("Completa la superficie y el precio por m² antes de guardar");
+          return;
+        }
+        if (!opts.manual && !state.catastro && !state.rc) {
           showToast("Pincha primero una parcela en el mapa");
           return;
         }
         const snap = compareSnapshot();
+        if (opts.manual) {
+          // Guarda lo que el usuario ha editado en la calculadora, no los datos originales de la parcela
+          if (!state.catastro && !state.rc) {
+            snap.id = `manual-${Date.now()}`;
+            snap.dir = "Valoración manual";
+          } else {
+            snap.id = `${snap.id}-manual`;
+          }
+          snap.manual = true;
+          snap.sup = cv.sup;
+          snap.pm2 = cv.pm2;
+          snap.pm2Label = "Valoración manual (calculadora)";
+          snap.valor = cv.total;
+          snap.rent = state.rentEst?.rate ? Math.round((cv.sup * state.rentEst.rate) / 10) * 10 : null;
+          snap.yield = snap.rent ? Math.round(((snap.rent * 12) / cv.total) * 1000) / 10 : null;
+          snap.unit = [snap.unit, "valoración manual"].filter(Boolean).join(" · ");
+        }
         let list = cmpLoad();
         const existed = list.some((x) => x.id === snap.id);
         list = [snap, ...list.filter((x) => x.id !== snap.id)];
@@ -5954,13 +6127,20 @@
         cmpSave(list);
       });
 
-      document.getElementById("btnAddCompare")?.addEventListener("click", addToCompare);
-      document.getElementById("btnAddCompareFicha")?.addEventListener("click", addToCompare);
+      document.getElementById("btnAddCompare")?.addEventListener("click", () => addToCompare({ manual: true }));
+      document.getElementById("btnAddCompareFicha")?.addEventListener("click", () => addToCompare());
       ["btnOpenCompareDesktop", "btnOpenCompareMobile"].forEach((id) => document.getElementById(id)?.addEventListener("click", showCompare));
 
+      // «Restablecer»: devuelve la calculadora a los datos de la parcela seleccionada
       document.getElementById("btnClearCompare")?.addEventListener("click", () => {
-        cmpSave([]);
-        showToast("Comparador vaciado");
+        const sup = state.catastro && state.valSup > 0 ? Math.round(state.valSup) : "";
+        const pm2 = state.market?.price ? Math.round(state.market.price) : "";
+        document.getElementById("calcSup").value = sup;
+        document.getElementById("calcPrecioM2").value = pm2;
+        document.getElementById("calcEstado").value = "1.00";
+        document.getElementById("calcExtra").value = "1.00";
+        recalcValuation();
+        showToast(sup || pm2 ? "Calculadora restablecida con los datos de la parcela" : "Calculadora vacía: selecciona una parcela");
       });
 
       // =====================================================================
@@ -6653,8 +6833,8 @@
         [3000, "#eab308"], [4000, "#f97316"], [Infinity, "#dc2626"]
       ];
       const priceColor = (v) => (PRICE_BINS.find(([max]) => v < max) || PRICE_BINS[PRICE_BINS.length - 1])[1];
-      const fmtEur = (v) => `${Math.round(v).toLocaleString("es-ES")} €`;
-      const fmtPct = (v) => (v == null || !Number.isFinite(v) ? "" : `${v > 0 ? "+" : ""}${v.toLocaleString("es-ES", { maximumFractionDigits: 1 })} %`);
+      const fmtEur = (v) => `${Math.round(v).toLocaleString("es-ES", { useGrouping: "always" })} €`;
+      const fmtPct = (v) => (v == null || !Number.isFinite(v) ? "" : `${v > 0 ? "+" : ""}${v.toLocaleString("es-ES", { useGrouping: "always", maximumFractionDigits: 1 })} %`);
 
       const PriceLayer = L.Layer.extend({
         initialize() {
@@ -6749,6 +6929,7 @@
         marketSeq++;
         state.market = null;
         state.marketReport = null;
+        state.rentEst = undefined;
         const list = document.getElementById("marketList");
         if (list) list.innerHTML = `<div class="afeccion-row muted">Esperando los datos de la parcela...</div>`;
         setText("marketBadge", "…");
@@ -6840,7 +7021,7 @@
       // =====================================================================
       // 7d. ALQUILER (SERPAVI), ZONA DE RADÓN DEL CTE, RUIDO (EEA) Y SERVICIOS CERCANOS (OSM)
       // =====================================================================
-      const fmtDec = (n, d = 1) => Number(n).toLocaleString("es-ES", { minimumFractionDigits: d, maximumFractionDigits: d });
+      const fmtDec = (n, d = 1) => Number(n).toLocaleString("es-ES", { useGrouping: "always", minimumFractionDigits: d, maximumFractionDigits: d });
       const fmtRent = (n) => `${fmtDec(n, 1)} €/m²/mes`;
 
       // ---------- Alquiler: índice de referencia del Ministerio por sección censal ----------
@@ -6957,6 +7138,10 @@
         const src = sec?.vc != null || sec?.vu != null
           ? { d: sec, label: "sección censal" }
           : muni ? { d: muni, label: `municipio de ${muni.n}` } : prov ? { d: prov, label: `provincia de ${prov.n}` } : null;
+        if (!src) {
+          state.rentEst = false;
+          updateQuickValuation(null);
+        }
         if (!src) return { html: afRow("Alquiler (Ministerio)", "Sin dato de alquiler en esta zona (País Vasco y Navarra no están en el índice estatal)", "na"), report: [] };
         const d = src.d;
         let html = "";
@@ -6981,6 +7166,8 @@
         }
         const house = Boolean(state.catastro?.singleFamily);
         const rate = house ? d.vu ?? d.vc : d.vc ?? d.vu;
+        state.rentEst = rate ? { rate } : false;
+        updateQuickValuation(null);
         const sup = state.valSup;
         if (rate && sup > 0) {
           const monthlyEst = sup * rate;
@@ -7200,7 +7387,9 @@
         } else {
           mainMap.setView(prevCenter, prevZoom, { animate: false });
           if (isData) {
-            inspectPointData(prevCenter.lat, prevCenter.lng, state.rc || "");
+            // Conserva la referencia solo si el centro sigue siendo la misma parcela
+            const samePlace = state.rc && Math.abs(prevCenter.lat - state.lat) < 0.0005 && Math.abs(prevCenter.lng - state.lng) < 0.0005;
+            inspectPointData(prevCenter.lat, prevCenter.lng, samePlace ? state.rc : "");
           } else {
             renderMapPropertyPins();
           }
@@ -7284,7 +7473,7 @@
       renderCompare();
       renderCompareMarkers();
       syncDataExternalLinks();
-      updateWalkEnvironmentAndDistances(DEFAULT_GPS.lat, DEFAULT_GPS.lng, DEFAULT_GPS.city);
+      resetWalk("Selecciona una parcela para ver los servicios cercanos.");
       forceMapRefresh([DEFAULT_GPS.lat, DEFAULT_GPS.lng], 15);
       initSupabase();
 
