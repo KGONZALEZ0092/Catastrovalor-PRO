@@ -1,5 +1,5 @@
 // Proxy de los servicios web públicos del Catastro (OVC).
-// Ruta (Cloudflare Pages Functions): /api/Catastro
+// Lo usa src/worker.js para la ruta /api/Catastro.
 //
 //   ?op=dnprc&rc=XXXXXXXXXXXXXX[&prov=&muni=]  → Consulta_DNPRC (datos no protegidos de una RC)
 //   ?op=rccoor&lat=41.49&lng=2.29              → Consulta_RCCOOR (RC a partir de coordenadas WGS84)
@@ -52,12 +52,12 @@ function buildTarget(params) {
   return { error: "Falta parámetro op (dnprc | rccoor) o rc" };
 }
 
-export async function onRequestOptions() {
+export function handleCatastroOptions() {
   return new Response(null, { status: 204, headers: CORS_HEADERS });
 }
 
-export async function onRequestGet(context) {
-  const url = new URL(context.request.url);
+export async function handleCatastroGet(request) {
+  const url = new URL(request.url);
   const { target, error } = buildTarget(url.searchParams);
   if (error) return jsonError(error, 400);
 

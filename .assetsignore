@@ -1,0 +1,9 @@
+# Archivos que NO se publican como estáticos (el código del Worker y la configuración)
+.git
+.gitignore
+.assetsignore
+.wrangler
+node_modules
+src
+wrangler.json
+*.md
