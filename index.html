@@ -192,6 +192,26 @@
     html[data-theme="dark"] .leaflet-control-attribution a { color: #86efac; }
     html[data-theme="light"] .brand-word { text-shadow: 0 0 2px #fff, 0 0 8px rgba(255, 255, 255, 0.95), 0 0 14px rgba(255, 255, 255, 0.8); }
 
+    /* Tarjeta de precio de la zona al tocar el mapa (móvil) */
+    .zone-popup .leaflet-popup-content-wrapper {
+      background: var(--bg-glass); color: var(--tx-1);
+      border: 1.5px solid var(--accent-border); border-radius: 14px;
+      box-shadow: 0 10px 26px rgba(0, 0, 0, calc(0.6 * var(--sh-k)));
+    }
+    .zone-popup .leaflet-popup-tip { background: var(--bg-glass); border: 1.5px solid var(--accent-border); }
+    .zone-popup .leaflet-popup-content { margin: 12px 14px; font-size: 0.82rem; line-height: 1.4; }
+    .zone-popup a.leaflet-popup-close-button { color: var(--tx-mute); width: 28px; height: 28px; font-size: 22px; }
+    .zp-body { display: flex; flex-direction: column; gap: 10px; padding-right: 10px; }
+    .zp-sec + .zp-sec { border-top: 1px solid rgba(var(--slate-rgb), 0.25); padding-top: 9px; }
+    .zp-title { font-weight: 800; color: var(--accent-light); margin-bottom: 3px; }
+    .zp-big { font-size: 1.25rem; font-weight: 900; color: var(--tx-1); }
+    .zp-muted { color: var(--tx-mute); font-size: 0.74rem; }
+    .zp-btn {
+      font-family: inherit; font-weight: 800; font-size: 0.8rem; cursor: pointer;
+      background: var(--accent-soft); color: var(--accent-light);
+      border: 1.5px solid var(--accent-border); border-radius: 999px; padding: 9px 12px; min-height: 40px;
+    }
+
     .theme-toggle-btn {
       width: 36px; height: 36px; border-radius: 999px;
       border: 1.5px solid var(--accent-border);
@@ -2776,6 +2796,9 @@
       const DEFAULT_GPS = { lat: 41.4938, lng: 2.2945, city: "Alella", prov: "Barcelona" };
       const DEFAULT_ADDR_TEXT = "Avinguda Gaietana, 50, Alella";
       const FALLBACK_PHOTO = "https://images.unsplash.com/photo-1560448204-e02f11c3d0e2?auto=format&fit=crop&w=700&q=80";
+
+      // En pantallas táctiles no hay "pasar el ratón": se toca el mapa y sale una tarjeta
+      const CAN_HOVER = window.matchMedia("(hover: hover) and (pointer: fine)").matches;
 
       const showToast = (msg) => {
         const t = document.getElementById("toast");
@@ -5542,6 +5565,9 @@
         if (state.mode === "data") {
           if (state.rulerActive) {
             addRulerPoint(e.latlng.lat, e.latlng.lng);
+          } else if (!CAN_HOVER && (state.dataLayers.precio || state.dataLayers.alquiler)) {
+            // Móvil con capas de precio: primero el precio de la zona; la parcela, con el botón
+            showZoneInfoPopup(e.latlng);
           } else {
             inspectPointData(e.latlng.lat, e.latlng.lng);
           }
@@ -6536,7 +6562,8 @@
       })();
 
       // Restaura las capas que el usuario tenía activas en su última visita
-      (function restoreLayerPrefs() {
+      // Se ejecuta cuando ya está definido todo el código de las capas (si no, fallaba al recargar con la capa de precios activa)
+      setTimeout(function restoreLayerPrefs() {
         const keys = safeGet("viviendia_layers_v1", []);
         if (!Array.isArray(keys)) return;
         keys.forEach((k) => {
@@ -6549,7 +6576,7 @@
           setThematicLayer(k, true);
           def.cover = cover;
         });
-      })();
+      }, 0);
 
       // ---------- Consultas puntuales (GetFeatureInfo, JSONP, JSON) ----------
       function wmsInfoUrl(base, layer, lat, lng, format = "application/json") {
@@ -7100,6 +7127,53 @@
       const fmtEur = (v) => `${Math.round(v).toLocaleString("es-ES", { useGrouping: "always" })} €`;
       const fmtPct = (v) => (v == null || !Number.isFinite(v) ? "" : `${v > 0 ? "+" : ""}${v.toLocaleString("es-ES", { useGrouping: "always", maximumFractionDigits: 1 })} %`);
 
+
+      function priceHow(p) {
+        return p.k === "o" ? `Valor tasado oficial${p.y != null ? ` · ${fmtPct(p.y)} en un año` : ""}`
+          : p.k === "e" ? "Estimación a partir del alquiler oficial del municipio"
+          : "Sin dato municipal: media de la provincia";
+      }
+
+      async function showZoneInfoPopup(latlng) {
+        const { lat, lng } = latlng;
+        const popup = L.popup({ className: "zone-popup", maxWidth: 270, autoPanPaddingTopLeft: [10, 175], autoPanPaddingBottomRight: [10, 80] })
+          .setLatLng(latlng)
+          .setContent(`<div class="zp-body"><div class="zp-muted">Consultando precios de la zona…</div></div>`)
+          .openOn(mainMap);
+        const blocks = [];
+        if (state.dataLayers.precio) {
+          const data = await fetchJsonCached(`${DATA_BASE}precios_mapa.json`, 30000).catch(() => null);
+          const f = data && (data.features || []).find((ft) => pointInGeometry(ft.geometry, lng, lat));
+          if (f) {
+            const p = f.properties;
+            blocks.push(`<div class="zp-sec"><div class="zp-title">🏠 Compra · ${esc(p.n)}</div>
+              <div class="zp-big">${p.k === "e" ? "≈ " : ""}${esc(fmtEur(p.v))}/m²</div>
+              <div class="zp-muted">${esc(priceHow(p))}</div></div>`);
+          } else {
+            blocks.push(`<div class="zp-sec"><div class="zp-title">🏠 Compra</div><div class="zp-muted">Sin dato de precio en este punto</div></div>`);
+          }
+        }
+        if (state.dataLayers.alquiler) {
+          const r = await rentSectionAt(lat, lng).catch(() => null);
+          if (r && (r.vc != null || r.vu != null)) {
+            const rows = [];
+            if (r.vc != null) rows.push(`<div>Pisos: <strong>${esc(fmtRent(r.vc))}</strong>${r.mc ? ` · ${esc(fmtEur(r.mc))}/mes` : ""}</div>`);
+            if (r.vu != null) rows.push(`<div>Casas: <strong>${esc(fmtRent(r.vu))}</strong>${r.mu ? ` · ${esc(fmtEur(r.mu))}/mes` : ""}</div>`);
+            blocks.push(`<div class="zp-sec"><div class="zp-title">🔑 Alquiler · sección ${esc(r.c)}</div>${rows.join("")}
+              <div class="zp-muted">Mediana ${esc(String(r.y))} · Ministerio de Vivienda</div></div>`);
+          } else {
+            blocks.push(`<div class="zp-sec"><div class="zp-title">🔑 Alquiler</div><div class="zp-muted">Sin índice de alquiler en este punto</div></div>`);
+          }
+        }
+        if (!mainMap.hasLayer(popup)) return;
+        popup.setContent(`<div class="zp-body">${blocks.join("")}
+          <button type="button" class="zp-btn" data-zp-parcel>📋 Ver la parcela de este punto</button></div>`);
+        popup.getElement()?.querySelector("[data-zp-parcel]")?.addEventListener("click", () => {
+          mainMap.closePopup(popup);
+          inspectPointData(lat, lng);
+        });
+      }
+
       const PriceLayer = L.Layer.extend({
         initialize() {
           this._opacity = thematicOpacity;
@@ -7116,7 +7190,7 @@
                 const how = p.k === "o" ? `valor tasado oficial${p.y != null ? ` · ${esc(fmtPct(p.y))} anual` : ""}`
                   : p.k === "e" ? "estimación a partir del alquiler oficial del municipio"
                   : "sin dato municipal: media de la provincia";
-                l.bindTooltip(`<strong>${esc(p.n)}</strong><br/>${p.k === "e" ? "≈ " : ""}${esc(fmtEur(p.v))}/m²<br/><span style="opacity:.75">${how}</span>`, { sticky: true });
+                if (CAN_HOVER) l.bindTooltip(`<strong>${esc(p.n)}</strong><br/>${p.k === "e" ? "≈ " : ""}${esc(fmtEur(p.v))}/m²<br/><span style="opacity:.75">${how}</span>`, { sticky: true });
               }
             }).addTo(this._group);
           }).catch(() => showToast("No se pudo cargar la capa de precios"));
@@ -7381,7 +7455,7 @@
               const lyr = L.geoJSON(data, {
                 renderer: this._renderer,
                 style: (f) => this._style(f),
-                onEachFeature: (f, l) => l.bindTooltip(rentTooltip(f.properties), { sticky: true })
+                onEachFeature: (f, l) => { if (CAN_HOVER) l.bindTooltip(rentTooltip(f.properties), { sticky: true }); }
               }).addTo(this._group);
               this._cells.set(k, lyr);
             } catch (_) {
