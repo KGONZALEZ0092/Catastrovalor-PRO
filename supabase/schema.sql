@@ -123,6 +123,17 @@ create policy "listing_private: solo el dueño"
   );
 
 -- ---------------------------------------------------------------------
+-- 4b. PERMISOS DE LA API
+--    Los proyectos nuevos de Supabase no dan acceso automático a las tablas
+--    nuevas: hay que concederlo. Las políticas de arriba siguen decidiendo
+--    QUÉ filas puede ver o cambiar cada usuario.
+-- ---------------------------------------------------------------------
+grant usage on schema public to anon, authenticated;
+grant select on public.listings to anon, authenticated;
+grant insert, update, delete on public.listings to authenticated;
+grant select, insert, update, delete on public.listing_private to authenticated;
+
+-- ---------------------------------------------------------------------
 -- 5. FOTOS (Supabase Storage)
 --    Bucket público de lectura. Cada usuario solo puede subir y borrar
 --    dentro de su carpeta: <id-de-usuario>/<id-del-anuncio>/<foto>.jpg

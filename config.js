@@ -14,8 +14,8 @@
 // guardan solo en este navegador.
 // =====================================================================
 window.VIVIENDIA_CONFIG = {
-  supabaseUrl: "",
-  supabaseAnonKey: "",
+  supabaseUrl: "https://fcgxrvohfaofrzvqtsbc.supabase.co",
+  supabaseAnonKey: "sb_publishable_X2LO-71W24K62CPkrElY3g_snuC14IY",
 
   // Mostrar los anuncios de ejemplo de Alella (marcados como "Ejemplo")
   showDemoListings: true
