@@ -1827,6 +1827,114 @@
       display: none;
       white-space: nowrap;
     }
+
+    /* ---------- Viviendia Data: panel de capas, afecciones y herramientas ---------- */
+    .layers-panel {
+      position: fixed;
+      right: 12px;
+      top: 128px;
+      width: 300px;
+      max-height: calc(100vh - 200px);
+      overflow-y: auto;
+      z-index: 1260;
+      background: var(--bg-glass);
+      backdrop-filter: blur(14px);
+      border: 1px solid var(--accent-border);
+      border-radius: 16px;
+      padding: 12px;
+      box-shadow: 0 18px 40px rgba(0, 0, 0, 0.65);
+      color: #e2e8f0;
+      font-size: 0.8rem;
+    }
+    .layers-panel[hidden], body:not(.mode-data) .layers-panel { display: none !important; }
+    .layers-panel-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-weight: 800;
+      color: var(--accent-light);
+      margin-bottom: 8px;
+    }
+    .layers-panel-body { display: flex; flex-direction: column; gap: 6px; }
+    .layers-group-title {
+      margin-top: 6px;
+      font-size: 0.68rem;
+      font-weight: 800;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      color: #94a3b8;
+    }
+    .layers-field { display: flex; flex-direction: column; gap: 4px; }
+    .layers-field input[type="range"] { width: 100%; accent-color: var(--accent); }
+    .layers-hint { font-size: 0.68rem; color: #94a3b8; line-height: 1.35; }
+    .layer-check {
+      display: flex;
+      align-items: flex-start;
+      gap: 8px;
+      padding: 5px 6px;
+      border-radius: 8px;
+      cursor: pointer;
+      line-height: 1.3;
+    }
+    .layer-check:hover { background: rgba(148, 163, 184, 0.1); }
+    .layer-check input { margin-top: 2px; accent-color: var(--accent); }
+    .layer-swatch {
+      display: inline-block;
+      width: 10px;
+      height: 10px;
+      border-radius: 3px;
+      margin-right: 4px;
+      vertical-align: middle;
+    }
+    .layer-check small { display: block; color: #94a3b8; font-size: 0.66rem; }
+    .layers-on-count {
+      display: inline-block;
+      min-width: 16px;
+      padding: 0 5px;
+      margin-left: 3px;
+      border-radius: 999px;
+      background: var(--accent-strong);
+      color: var(--accent-contrast);
+      font-size: 0.62rem;
+      font-weight: 900;
+    }
+    #btnLayersPanel[aria-expanded="true"] { border-color: var(--accent); color: #f8fafc; }
+    .afecciones-list { display: flex; flex-direction: column; gap: 4px; }
+    .afeccion-row {
+      display: grid;
+      grid-template-columns: 9em 1fr;
+      gap: 8px;
+      align-items: baseline;
+      padding: 5px 8px;
+      border-radius: 8px;
+      background: rgba(15, 23, 42, 0.55);
+      font-size: 0.72rem;
+      line-height: 1.35;
+    }
+    .afeccion-row.muted { display: block; color: #94a3b8; }
+    .afeccion-label { color: #94a3b8; font-weight: 700; }
+    .afeccion-val { color: #e2e8f0; overflow-wrap: anywhere; }
+    .afeccion-val.yes { color: #fca5a5; font-weight: 800; }
+    .afeccion-val.no { color: #86efac; }
+    .afeccion-val.na { color: #94a3b8; font-style: italic; }
+    .afeccion-val a { color: var(--accent-light); }
+    .data-tools-row .cat-link-pill { font-family: inherit; cursor: pointer; }
+    .data-tools-row .cat-link-pill[disabled] { opacity: 0.45; cursor: not-allowed; }
+    .ruler-kind-row { display: flex; gap: 6px; }
+    .ruler-kind-row .ruler-kind { flex: 1; }
+    .ruler-kind.active { background: var(--accent-soft); border-color: var(--accent); color: #f8fafc; }
+
+    @media (max-width: 768px) {
+      .layers-panel {
+        left: 8px;
+        right: 8px;
+        width: auto;
+        top: 112px;
+        max-height: 58vh;
+        z-index: 1300;
+      }
+      .afeccion-row { grid-template-columns: 1fr; gap: 2px; }
+    }
   </style>
 </head>
 <body>
@@ -1917,8 +2025,12 @@
 
     <div class="ruler-hud-card" id="rulerHudCard" aria-live="polite">
       <div class="ruler-hud-header">
-        <span>📏 Medidor de distancias</span>
+        <span id="rulerHudTitle">📏 Medir distancia</span>
         <span id="rulerPointsBadge">0 pts</span>
+      </div>
+      <div class="ruler-kind-row" role="group" aria-label="Tipo de medición">
+        <button type="button" class="btn-mini-pill ruler-kind active" data-ruler-kind="line">Distancia</button>
+        <button type="button" class="btn-mini-pill ruler-kind" data-ruler-kind="area">Área</button>
       </div>
       <div class="ruler-total-value" id="rulerTotalDist">0 m</div>
       <div class="ruler-meta-line" id="rulerEstimateText">Haz clic en el mapa para marcar puntos.</div>
@@ -2045,12 +2157,36 @@
             <span>Catastro</span>
             <span class="layer-badge-state">ON</span>
           </div>
-          <button type="button" class="btn-mini-pill" id="btnToggleRulerDesktop">📏 Medir distancia</button>
+          <button type="button" class="btn-mini-pill" id="btnLayersPanel" aria-expanded="false" aria-controls="layersPanel">🗂 Capas <span class="layers-on-count" id="layersOnCount" hidden></span></button>
+          <button type="button" class="btn-mini-pill" id="btnToggleRulerDesktop">📏 Medir</button>
           <button type="button" class="btn-mini-pill" id="btnShowPopupDesktop" style="display:none;">📋 Mostrar ficha</button>
           <button type="button" class="btn-mini-pill" id="btnOpenTechDesktop">📊 Valoración</button>
         </div>
       </div>
     </div>
+
+    <aside id="layersPanel" class="layers-panel" aria-label="Capas del mapa" hidden>
+      <div class="layers-panel-head">
+        <span>🗂 Capas del mapa</span>
+        <button type="button" class="btn-mini-pill" id="btnCloseLayersPanel" aria-label="Cerrar capas">✕</button>
+      </div>
+      <div class="layers-panel-body">
+        <div class="layers-group-title">Fotografía aérea</div>
+        <label class="layers-field">
+          <span>Ortofoto</span>
+          <select id="selOrthoYear" class="p-select">
+            <option value="">Actual (PNOA)</option>
+          </select>
+        </label>
+        <div class="layers-hint">Vuelos históricos del IGN: del vuelo americano de 1956 a hoy. Cambia a vista Satélite si no ves la diferencia.</div>
+        <div id="layersOverlayList"></div>
+        <label class="layers-field">
+          <span>Opacidad de las capas</span>
+          <input type="range" id="rngLayersOpacity" min="20" max="100" step="5" value="70" />
+        </label>
+        <div class="layers-hint">Fuentes: IGN, MITECO/IDEE (SNCZI), FEGA (SIGPAC) y Diputació de Barcelona (MUC y espacios protegidos de Cataluña).</div>
+      </div>
+    </aside>
 
     <section id="leftPublicBox" aria-label="Datos públicos del inmueble">
       <div class="popup-header-bar">
@@ -2132,6 +2268,13 @@
 
         <div class="cat-links-row" id="catLinks"></div>
 
+        <div class="cat-links-row data-tools-row" id="dataToolsRow">
+          <button type="button" class="cat-link-pill" id="btnShareSpot">🔗 Compartir</button>
+          <a class="cat-link-pill" id="lnkStreetView" href="#" target="_blank" rel="noopener">🧭 Street View ↗</a>
+          <button type="button" class="cat-link-pill" id="btnExportGeoJson" disabled>⬇ GeoJSON</button>
+          <button type="button" class="cat-link-pill" id="btnExportKml" disabled>⬇ KML</button>
+        </div>
+
         <div class="data-extra-block" id="catFachadaBlock" hidden>
           <div class="data-extra-heading">
             <span>Fachada</span>
@@ -2166,6 +2309,26 @@
             <span class="mini-pill-tag" id="catCropsBadge">0</span>
           </div>
           <div class="constructions-list" id="catCropsList"></div>
+        </div>
+
+        <div class="data-extra-block" id="afeccionesBlock">
+          <div class="data-extra-heading">
+            <span>Afecciones y terreno</span>
+            <span class="mini-pill-tag" id="afeccionesBadge">—</span>
+          </div>
+          <div class="afecciones-list" id="afeccionesList">
+            <div class="afeccion-row muted">Pincha en el mapa para comprobar inundabilidad, espacios protegidos, SIGPAC y altitud.</div>
+          </div>
+        </div>
+
+        <div class="data-extra-block" id="urbanBlock">
+          <div class="data-extra-heading">
+            <span>Urbanismo</span>
+            <span class="mini-pill-tag" id="urbanBadge">MUC</span>
+          </div>
+          <div class="afecciones-list" id="urbanList">
+            <div class="afeccion-row muted">Clasificación y calificación del suelo (por ahora, provincia de Barcelona).</div>
+          </div>
         </div>
 
         <div class="info-banner banner-vrc">
@@ -2543,6 +2706,27 @@
       const rulerPoints = [];
       let rulerPolyline = null;
       const rulerMarkers = [];
+      let rulerKind = "line";
+
+      // Área geodésica aproximada (misma fórmula que Leaflet.draw), en m²
+      function geodesicAreaM2(points) {
+        if (points.length < 3) return 0;
+        const R = 6378137;
+        const rad = Math.PI / 180;
+        let area = 0;
+        for (let i = 0; i < points.length; i++) {
+          const p1 = points[i];
+          const p2 = points[(i + 1) % points.length];
+          area += (p2.lng - p1.lng) * rad * (2 + Math.sin(p1.lat * rad) + Math.sin(p2.lat * rad));
+        }
+        return Math.abs((area * R * R) / 2);
+      }
+
+      function formatAreaReadable(m2) {
+        if (!Number.isFinite(m2) || m2 <= 0) return "0 m²";
+        if (m2 < 10000) return `${Math.round(m2).toLocaleString("es-ES")} m²`;
+        return `${(m2 / 10000).toLocaleString("es-ES", { maximumFractionDigits: 2 })} ha (${Math.round(m2).toLocaleString("es-ES")} m²)`;
+      }
 
       function haversineMeters(lat1, lon1, lat2, lon2) {
         const R = 6371000;
@@ -2596,7 +2780,18 @@
           rulerMarkers.push(marker);
         });
 
-        if (rulerPoints.length >= 2) {
+        if (rulerKind === "area" && rulerPoints.length >= 3) {
+          rulerPolyline = L.polygon(rulerPoints.map((p) => [p.lat, p.lng]), {
+            color: "#e9d5ff",
+            weight: 3,
+            opacity: 0.95,
+            dashArray: "6, 6",
+            fillColor: "#c084fc",
+            fillOpacity: 0.18,
+            interactive: false
+          });
+          rulerPolyline.addTo(rulerLayerGroup);
+        } else if (rulerPoints.length >= 2) {
           rulerPolyline = L.polyline(
             rulerPoints.map((p) => [p.lat, p.lng]),
             {
@@ -2617,6 +2812,18 @@
         const totalM = getRulerTotalMeters();
 
         if (badge) badge.textContent = `${rulerPoints.length} ${rulerPoints.length === 1 ? "pt" : "pts"}`;
+        if (rulerKind === "area") {
+          const closed = rulerPoints.length >= 3
+            ? totalM + haversineMeters(rulerPoints[rulerPoints.length - 1].lat, rulerPoints[rulerPoints.length - 1].lng, rulerPoints[0].lat, rulerPoints[0].lng)
+            : totalM;
+          if (totalEl) totalEl.textContent = formatAreaReadable(geodesicAreaM2(rulerPoints));
+          if (estEl) {
+            estEl.textContent = rulerPoints.length < 3
+              ? `Marca al menos 3 puntos (${rulerPoints.length}/3) para cerrar el área.`
+              : `Perímetro: ${formatMetersReadable(closed)}`;
+          }
+          return;
+        }
         if (totalEl) totalEl.textContent = formatMetersReadable(totalM);
 
         if (estEl) {
@@ -2680,6 +2887,15 @@
         setRulerMode(!state.rulerActive);
       });
       document.getElementById("btnRulerUndo")?.addEventListener("click", undoRulerPoint);
+      document.querySelectorAll(".ruler-kind").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          rulerKind = btn.getAttribute("data-ruler-kind") === "area" ? "area" : "line";
+          document.querySelectorAll(".ruler-kind").forEach((b) => b.classList.toggle("active", b === btn));
+          setText("rulerHudTitle", rulerKind === "area" ? "📐 Medir área" : "📏 Medir distancia");
+          redrawRulerGeometry();
+          updateRulerHud();
+        });
+      });
       document.getElementById("btnRulerClear")?.addEventListener("click", clearRulerPoints);
 
       function placeGpsMarker(lat, lng, labelText) {
@@ -4622,6 +4838,10 @@
       document.getElementById("catFachadaImg")?.addEventListener("error", () => {
         document.getElementById("catFachadaBlock").hidden = true;
       });
+      // Si el Catastro no tiene foto de fachada (o no responde), se oculta el bloque en vez de mostrar una imagen rota
+      document.getElementById("catFachadaImg")?.addEventListener("error", () => {
+        document.getElementById("catFachadaBlock").hidden = true;
+      });
       document.getElementById("catFachadaImg")?.addEventListener("click", (e) => {
         window.open(e.currentTarget.src, "_blank", "noopener");
       });
@@ -4639,8 +4859,10 @@
 
         setText("pubCoords", `${lat.toFixed(6)}, ${lng.toFixed(6)}`);
         resetCatastroPanel();
+        resetAfecciones();
         state.rc = "";
         state.catastro = null;
+        state.direccion = `Punto ${lat.toFixed(5)}, ${lng.toFixed(5)}`;
         syncDataExternalLinks();
         setCatStatus("Consultando el Catastro...", "loading");
 
@@ -4664,6 +4886,9 @@
         let rc14 = "";
         let requestedRc = (presetRc || "").replace(/\s+/g, "").toUpperCase();
         if (!RC_REGEX.test(requestedRc)) requestedRc = "";
+        syncDataTools();
+        // Las afecciones se consultan en el punto de referencia de la parcela (siempre dentro de ella)
+        let afPoint = [lat, lng];
 
         try {
           if (requestedRc) {
@@ -4723,6 +4948,7 @@
           if (cat.tipoFinca) setText("pubConstructionsList", cat.tipoFinca);
 
           if (parcel?.polygons?.length) drawParcel(parcel.polygons);
+          if (parcel?.ref) afPoint = parcel.ref;
 
           const fachadaBlock = document.getElementById("catFachadaBlock");
           const fachadaImg = document.getElementById("catFachadaImg");
@@ -4754,6 +4980,11 @@
         } catch (err) {
           if (isStale()) return;
           setCatStatus(`El Catastro no responde ahora mismo (${err.message || "error"}).`, "error", () => inspectPointData(lat, lng, presetRc));
+        } finally {
+          if (!isStale()) {
+            syncDataTools();
+            loadAfecciones(afPoint[0], afPoint[1]);
+          }
         }
       }
 
@@ -4964,31 +5195,59 @@
         const reportBox = document.getElementById("reportModalContent");
         if (!reportModal || !reportBox) return;
 
+        const cat = state.catastro;
+        const box = "background:#131c31;border:1px solid rgba(148,163,184,0.2);border-radius:12px;padding:12px;font-size:0.82rem;display:flex;flex-direction:column;gap:5px;";
+        const line = (k, v) => `<div><span style="color:#94a3b8;">${esc(k)}:</span> <strong>${esc(v || "—")}</strong></div>`;
+        const txt = (id) => document.getElementById(id)?.textContent?.trim() || "—";
+        const af = state.afecciones;
+        const afHtml = af && Math.abs(af.lat - (cat?.parcel?.ref?.[0] ?? state.lat)) < 0.01
+          ? af.rows.map(([k, v]) => line(k, v)).join("")
+          : `<div style="color:#94a3b8;">Afecciones aún no consultadas para este punto.</div>`;
+        const urbHtml = af?.urban?.length
+          ? af.urban.map(([k, v]) => line(k, v)).join("") + `<div style="font-size:0.72rem;color:#94a3b8;">Fuente: Mapa Urbanístico de Catalunya. Confirmar con el planeamiento vigente.</div>`
+          : `<div style="color:#94a3b8;">Sin datos de planeamiento integrados para esta ubicación.</div>`;
+
         reportBox.innerHTML = `
           <div style="display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid rgba(192,132,252,0.4);padding-bottom:10px;">
             <div>
-              <div style="font-size:1rem;font-weight:900;color:#e9d5ff;">Viviendia Data · Informe Técnico</div>
-              <div style="font-size:0.72rem;color:#94a3b8;">Catastro, Entorno y Valoración (${CURRENT_YEAR})</div>
+              <div style="font-size:1rem;font-weight:900;color:#e9d5ff;">Viviendia Data · Informe de la parcela</div>
+              <div style="font-size:0.72rem;color:#94a3b8;">Generado el ${esc(new Date().toLocaleDateString("es-ES"))} · Datos de fuentes oficiales</div>
             </div>
             <div style="display:flex;gap:6px;">
               <button type="button" class="btn-accent" id="btnPrintPdf">🖨️ Imprimir / PDF</button>
               <button type="button" class="btn-mini-pill" id="btnCloseReport">✕</button>
             </div>
           </div>
-          <div style="background:#131c31;border:1px solid rgba(148,163,184,0.2);border-radius:12px;padding:12px;font-size:0.82rem;display:grid;grid-template-columns:1fr 1fr;gap:8px;">
-            <div><span style="color:#94a3b8;">Referencia Catastral:</span><br/><strong style="color:#4ade80;">${esc(state.rc || "No especificada")}</strong></div>
-            <div><span style="color:#94a3b8;">Coordenadas WGS84:</span><br/><strong>${state.lat.toFixed(6)}, ${state.lng.toFixed(6)}</strong></div>
-            <div style="grid-column:1/-1;"><span style="color:#94a3b8;">Localización:</span><br/><strong>${esc(state.direccion)}</strong></div>
+          <div style="${box}">
+            <div style="font-weight:800;color:#67e8f9;">Identificación</div>
+            ${line("Referencia catastral", state.rc || "No especificada")}
+            ${line("Dirección", state.direccion)}
+            ${line("Municipio / Provincia", `${state.municipio || "—"}${state.provincia ? ` (${state.provincia})` : ""}`)}
+            ${line("Coordenadas WGS84", `${state.lat.toFixed(6)}, ${state.lng.toFixed(6)}`)}
           </div>
-          <div style="background:#131c31;border:1px solid rgba(148,163,184,0.2);border-radius:12px;padding:12px;font-size:0.82rem;display:flex;flex-direction:column;gap:6px;">
-            <div style="font-weight:800;color:#67e8f9;">Datos Catastrales y Normativos</div>
-            <div><strong>Municipio / Provincia:</strong> ${esc(state.municipio)} (${esc(state.provincia)})</div>
-            <div><strong>Radón (CTE DB HS-6):</strong> Verificar clasificación municipal en el mapa oficial del CSN.</div>
+          <div style="${box}">
+            <div style="font-weight:800;color:#67e8f9;">Datos catastrales</div>
+            ${line("Clase", txt("pubClase"))}
+            ${line("Superficie de la parcela", txt("pubSupParcela"))}
+            ${line("Superficie construida", txt("pubSupConstruida"))}
+            ${line("Año de construcción", txt("pubYear"))}
+            ${line("Uso principal", txt("pubUsoSup"))}
+            ${line("Inmuebles / viviendas", txt("pubUnits"))}
+            ${line("Plantas", txt("pubFloors"))}
+            <div style="font-size:0.72rem;color:#94a3b8;">Fuente: Dirección General del Catastro (consulta pública, sin datos protegidos).</div>
+          </div>
+          <div style="${box}">
+            <div style="font-weight:800;color:#67e8f9;">Afecciones y terreno</div>
+            ${afHtml}
+          </div>
+          <div style="${box}">
+            <div style="font-weight:800;color:#67e8f9;">Urbanismo</div>
+            ${urbHtml}
           </div>
           <div style="background:rgba(192,132,252,0.14);border:1px solid rgba(192,132,252,0.45);border-radius:12px;padding:12px;">
-            <div style="font-size:0.75rem;color:#e9d5ff;font-weight:700;">Valoración Orientativa de Mercado (Viviendia Data)</div>
+            <div style="font-size:0.75rem;color:#e9d5ff;font-weight:700;">Valoración orientativa (estimación de Viviendia, no oficial)</div>
             <div style="font-size:1.4rem;font-weight:900;color:#c084fc;margin:4px 0;">${esc(estPrice)}</div>
-            <div style="font-size:0.74rem;color:#cbd5e1;">Contraste siempre el Valor de Referencia oficial en la Sede Electrónica del Catastro (ejercicio ${CURRENT_YEAR}).</div>
+            <div style="font-size:0.74rem;color:#cbd5e1;">Contrasta siempre el Valor de Referencia oficial en la Sede Electrónica del Catastro (ejercicio ${CURRENT_YEAR}).</div>
           </div>
         `;
         reportModal.classList.add("open");
@@ -5068,6 +5327,501 @@
         safeSet("viviendia_compare_v2", []);
         renderCompare();
       });
+
+      // =====================================================================
+      // 7b. CAPAS TEMÁTICAS, AFECCIONES, URBANISMO Y HERRAMIENTAS (VIVIENDIA DATA)
+      // =====================================================================
+      const IGN_PNOA_HIST = "https://www.ign.es/wms/pnoa-historico";
+      const IDEE_INUNDACIONES = "https://servicios.idee.es/wms-inspire/riesgos-naturales/inundaciones";
+      const IDEE_MDT = "https://servicios.idee.es/wms-inspire/mdt";
+      const SIGPAC_WMS = "https://sigpac-hubcloud.es/wms";
+      const DIBA_SITAC = "https://gissrv.diba.cat/arcgis/rest/services/SITAC/Cartografia_externa_de_refer%C3%A8ncia/MapServer";
+      const OPEN_METEO_ELEVATION = "https://api.open-meteo.com/v1/elevation";
+
+      // Paneles para ordenar las capas: ortofoto histórica < capas temáticas < Catastro < parcela
+      mainMap.createPane("orthoHistPane").style.zIndex = 240;
+      mainMap.createPane("thematicPane").style.zIndex = 330;
+      mainMap.createPane("catastroPane").style.zIndex = 360;
+      catastroWms.options.pane = "catastroPane";
+
+      const ORTHO_YEARS = [
+        ["PNOA2024", "PNOA 2024"], ["PNOA2023", "PNOA 2023"], ["PNOA2022", "PNOA 2022"], ["PNOA2021", "PNOA 2021"],
+        ["PNOA2020", "PNOA 2020"], ["PNOA2019", "PNOA 2019"], ["PNOA2018", "PNOA 2018"], ["PNOA2017", "PNOA 2017"],
+        ["PNOA2016", "PNOA 2016"], ["PNOA2015", "PNOA 2015"], ["PNOA2014", "PNOA 2014"], ["PNOA2013", "PNOA 2013"],
+        ["PNOA2012", "PNOA 2012"], ["PNOA2011", "PNOA 2011"], ["PNOA2010", "PNOA 2010"], ["PNOA2009", "PNOA 2009"],
+        ["PNOA2008", "PNOA 2008"], ["PNOA2007", "PNOA 2007"], ["PNOA2006", "PNOA 2006"], ["PNOA2005", "PNOA 2005"],
+        ["PNOA2004", "PNOA 2004"], ["SIGPAC", "SIGPAC (1997-2003)"], ["OLISTAT", "OLISTAT (1997-1998)"],
+        ["Nacional_1981-1986", "Vuelo Nacional (1981-1986)"], ["Interministerial_1973-1986", "Vuelo Interministerial (1973-1986)"],
+        ["AMS_1956-1957", "Vuelo americano (1956-1957)"]
+      ];
+
+      // Capa de imagen de un MapServer de ArcGIS (export) en teselas de Leaflet
+      const ArcGisExportLayer = L.TileLayer.extend({
+        initialize(serviceUrl, layerIds, options) {
+          this._serviceUrl = serviceUrl;
+          this._layerIds = layerIds;
+          L.TileLayer.prototype.initialize.call(this, "", options);
+        },
+        getTileUrl(coords) {
+          const size = this.getTileSize();
+          const nwPoint = coords.scaleBy(size);
+          const sePoint = nwPoint.add(size);
+          const nw = L.CRS.EPSG3857.project(this._map.unproject(nwPoint, coords.z));
+          const se = L.CRS.EPSG3857.project(this._map.unproject(sePoint, coords.z));
+          const bbox = [nw.x, se.y, se.x, nw.y].map((v) => v.toFixed(2)).join(",");
+          return `${this._serviceUrl}/export?bbox=${bbox}&bboxSR=3857&imageSR=3857&size=${size.x},${size.y}&dpi=96&format=png32&transparent=true&layers=show:${this._layerIds}&f=image`;
+        }
+      });
+
+      const wmsOverlay = (url, layers, extra = {}) => L.tileLayer.wms(url, {
+        layers,
+        format: "image/png",
+        transparent: true,
+        version: "1.3.0",
+        maxZoom: 20,
+        pane: "thematicPane",
+        ...extra
+      });
+
+      const THEMATIC_LAYERS = [
+        { key: "inund_t10", group: "Riesgos", label: "Inundable fluvial · 10 años", note: "Alta probabilidad", color: "#1d4ed8", make: () => wmsOverlay(IDEE_INUNDACIONES, "NZ.Flood.FluvialT10", { attribution: "© MITECO SNCZI" }) },
+        { key: "inund_t100", group: "Riesgos", label: "Inundable fluvial · 100 años", note: "Probabilidad media", color: "#3b82f6", make: () => wmsOverlay(IDEE_INUNDACIONES, "NZ.Flood.FluvialT100", { attribution: "© MITECO SNCZI" }) },
+        { key: "inund_t500", group: "Riesgos", label: "Inundable fluvial · 500 años", note: "Baja probabilidad", color: "#93c5fd", make: () => wmsOverlay(IDEE_INUNDACIONES, "NZ.Flood.FluvialT500", { attribution: "© MITECO SNCZI" }) },
+        { key: "inund_mar", group: "Riesgos", label: "Inundación costera · 100 años", note: "Marina", color: "#0891b2", make: () => wmsOverlay(IDEE_INUNDACIONES, "NZ.Flood.MarinaT100", { attribution: "© MITECO SNCZI" }) },
+        { key: "natura", group: "Medio natural (Cataluña)", label: "Red Natura 2000", note: "ZEC y ZEPA", color: "#16a34a", make: () => new ArcGisExportLayer(DIBA_SITAC, "8", { pane: "thematicPane", maxZoom: 20, attribution: "© Diputació de Barcelona · Generalitat" }) },
+        { key: "pein", group: "Medio natural (Cataluña)", label: "Espacios PEIN", note: "Plan de espacios de interés natural", color: "#65a30d", make: () => new ArcGisExportLayer(DIBA_SITAC, "7", { pane: "thematicPane", maxZoom: 20, attribution: "© Diputació de Barcelona · Generalitat" }) },
+        { key: "parcs", group: "Medio natural (Cataluña)", label: "Parques naturales (Diputació)", note: "Provincia de Barcelona", color: "#15803d", make: () => new ArcGisExportLayer(DIBA_SITAC, "9", { pane: "thematicPane", maxZoom: 20, attribution: "© Diputació de Barcelona" }) },
+        { key: "muc_clas", group: "Urbanismo (provincia de Barcelona)", label: "Clasificación del suelo", note: "Mapa Urbanístico de Catalunya", color: "#f59e0b", make: () => new ArcGisExportLayer(DIBA_SITAC, "4", { pane: "thematicPane", maxZoom: 20, attribution: "© Generalitat (MUC) · Diputació de Barcelona" }) },
+        { key: "muc_qual", group: "Urbanismo (provincia de Barcelona)", label: "Calificación del suelo", note: "Zonas y sistemas", color: "#f97316", make: () => new ArcGisExportLayer(DIBA_SITAC, "5", { pane: "thematicPane", maxZoom: 20, attribution: "© Generalitat (MUC) · Diputació de Barcelona" }) },
+        { key: "sigpac", group: "Campo y relieve", label: "SIGPAC · recintos", note: "Visible al acercarte", color: "#eab308", make: () => wmsOverlay(SIGPAC_WMS, "AU.Sigpac:recinto", { minZoom: 15, attribution: "© FEGA SIGPAC" }) },
+        { key: "curvas", group: "Campo y relieve", label: "Curvas de nivel", note: "IGN", color: "#a16207", make: () => wmsOverlay(IDEE_MDT, "EL.ContourLine", { attribution: "© IGN" }) }
+      ];
+
+      const thematicInstances = {};
+      let thematicOpacity = 0.7;
+
+      function getThematicLayer(def) {
+        if (!thematicInstances[def.key]) {
+          const lyr = def.make();
+          lyr.setOpacity(thematicOpacity);
+          lyr.on("tileerror", () => {});
+          thematicInstances[def.key] = lyr;
+          wmsRegistry[def.key] = lyr;
+        }
+        return thematicInstances[def.key];
+      }
+
+      function updateLayersOnCount() {
+        const n = THEMATIC_LAYERS.filter((d) => state.dataLayers[d.key]).length + (state.dataLayers.ortho_hist ? 1 : 0);
+        const el = document.getElementById("layersOnCount");
+        if (el) {
+          el.hidden = n === 0;
+          el.textContent = String(n);
+        }
+        updateDataLayersCounter();
+      }
+
+      function setThematicLayer(key, on) {
+        const def = THEMATIC_LAYERS.find((d) => d.key === key);
+        if (!def) return;
+        const lyr = getThematicLayer(def);
+        state.dataLayers[key] = Boolean(on);
+        if (state.mode === "data") {
+          if (on && !mainMap.hasLayer(lyr)) lyr.addTo(mainMap);
+          if (!on && mainMap.hasLayer(lyr)) mainMap.removeLayer(lyr);
+        }
+        updateLayersOnCount();
+      }
+
+      function setOrthoYear(layerName) {
+        const old = wmsRegistry.ortho_hist;
+        if (old && mainMap.hasLayer(old)) mainMap.removeLayer(old);
+        delete wmsRegistry.ortho_hist;
+        state.dataLayers.ortho_hist = false;
+        if (layerName) {
+          const lyr = L.tileLayer.wms(IGN_PNOA_HIST, {
+            layers: layerName,
+            format: "image/jpeg",
+            transparent: false,
+            version: "1.3.0",
+            maxZoom: 20,
+            pane: "orthoHistPane",
+            attribution: "© IGN · PNOA histórico"
+          });
+          lyr.on("tileerror", () => {});
+          wmsRegistry.ortho_hist = lyr;
+          state.dataLayers.ortho_hist = true;
+          if (state.mode === "data") lyr.addTo(mainMap);
+        }
+        updateLayersOnCount();
+      }
+
+      (function buildLayersPanel() {
+        const sel = document.getElementById("selOrthoYear");
+        if (sel) {
+          sel.insertAdjacentHTML("beforeend", ORTHO_YEARS.map(([v, t]) => `<option value="${esc(v)}">${esc(t)}</option>`).join(""));
+          sel.addEventListener("change", () => setOrthoYear(sel.value));
+        }
+        const list = document.getElementById("layersOverlayList");
+        if (list) {
+          let html = "";
+          let lastGroup = "";
+          THEMATIC_LAYERS.forEach((d) => {
+            if (d.group !== lastGroup) {
+              html += `<div class="layers-group-title">${esc(d.group)}</div>`;
+              lastGroup = d.group;
+            }
+            html += `<label class="layer-check"><input type="checkbox" data-thematic="${esc(d.key)}" />
+              <span><span class="layer-swatch" style="background:${esc(d.color)}"></span>${esc(d.label)}<small>${esc(d.note)}</small></span></label>`;
+          });
+          list.innerHTML = html;
+          list.addEventListener("change", (e) => {
+            const key = e.target?.getAttribute?.("data-thematic");
+            if (key) setThematicLayer(key, e.target.checked);
+          });
+        }
+        document.getElementById("rngLayersOpacity")?.addEventListener("input", (e) => {
+          thematicOpacity = Number(e.target.value) / 100;
+          Object.values(thematicInstances).forEach((lyr) => lyr.setOpacity(thematicOpacity));
+        });
+        const panel = document.getElementById("layersPanel");
+        const btn = document.getElementById("btnLayersPanel");
+        const setOpen = (open) => {
+          if (!panel) return;
+          panel.hidden = !open;
+          btn?.setAttribute("aria-expanded", open ? "true" : "false");
+          if (open) dataTopBar?.classList.remove("expanded");
+        };
+        btn?.addEventListener("click", () => setOpen(panel?.hidden));
+        document.getElementById("btnCloseLayersPanel")?.addEventListener("click", () => setOpen(false));
+      })();
+
+      // ---------- Consultas puntuales (GetFeatureInfo, JSONP, JSON) ----------
+      function wmsInfoUrl(base, layer, lat, lng, format = "application/json") {
+        const d = 0.0004;
+        const bbox = [lat - d, lng - d, lat + d, lng + d].map((v) => v.toFixed(7)).join(",");
+        return `${base}?SERVICE=WMS&VERSION=1.3.0&REQUEST=GetFeatureInfo&LAYERS=${encodeURIComponent(layer)}&QUERY_LAYERS=${encodeURIComponent(layer)}&STYLES=&CRS=EPSG:4326&BBOX=${bbox}&WIDTH=101&HEIGHT=101&I=50&J=50&INFO_FORMAT=${encodeURIComponent(format)}&FEATURE_COUNT=5`;
+      }
+
+      // La Diputació de Barcelona no envía cabeceras CORS: su API de ArcGIS admite JSONP
+      let jsonpSeq = 0;
+      function jsonp(url, timeout = 12000) {
+        return new Promise((resolve, reject) => {
+          const cb = `__vvdJsonp${Date.now()}_${++jsonpSeq}`;
+          const script = document.createElement("script");
+          const cleanup = () => {
+            clearTimeout(timer);
+            delete window[cb];
+            script.remove();
+          };
+          const timer = setTimeout(() => {
+            cleanup();
+            reject(new Error("tiempo de espera agotado"));
+          }, timeout);
+          window[cb] = (data) => {
+            cleanup();
+            resolve(data);
+          };
+          script.onerror = () => {
+            cleanup();
+            reject(new Error("servicio no disponible"));
+          };
+          script.src = `${url}${url.includes("?") ? "&" : "?"}callback=${cb}`;
+          document.head.appendChild(script);
+        });
+      }
+
+      // Calado del SNCZI: los valores sin dato llegan como 999 o ±3,4e38
+      const floodDepth = (data) => {
+        const v = Number(data?.features?.[0]?.properties?.GRAY_INDEX);
+        return Number.isFinite(v) && v > 0 && v < 900 ? v : null;
+      };
+
+      async function checkFlood(lat, lng, kind) {
+        const layers = kind === "marina" ? ["MarinaT500", "MarinaT100"] : ["FluvialT500", "FluvialT100", "FluvialT10"];
+        const periods = { FluvialT500: 500, FluvialT100: 100, FluvialT10: 10, MarinaT500: 500, MarinaT100: 100 };
+        let result = { inside: false, period: null, depth: null };
+        // Las zonas están anidadas (10 ⊂ 100 ⊂ 500): si no cae en la de 500 años no hace falta seguir
+        for (const name of layers) {
+          const data = await catFetch(wmsInfoUrl(IDEE_INUNDACIONES, `NZ.Flood.${name}`, lat, lng), { timeout: 9000, retries: 1 });
+          const depth = floodDepth(data);
+          if (depth === null) break;
+          result = { inside: true, period: periods[name], depth };
+        }
+        return result;
+      }
+
+      async function checkSigpac(lat, lng) {
+        const data = await catFetch(wmsInfoUrl(SIGPAC_WMS, "AU.Sigpac:recinto", lat, lng), { timeout: 9000, retries: 1 });
+        return data?.features?.[0]?.properties || null;
+      }
+
+      async function checkElevation(lat, lng) {
+        const data = await catFetch(`${OPEN_METEO_ELEVATION}?latitude=${lat.toFixed(6)}&longitude=${lng.toFixed(6)}`, { timeout: 8000, retries: 1 });
+        const v = Number(data?.elevation?.[0]);
+        return Number.isFinite(v) ? v : null;
+      }
+
+      const inCatalonia = (lat, lng) => lat >= 40.5 && lat <= 42.9 && lng >= 0.15 && lng <= 3.35;
+
+      async function checkDiba(lat, lng) {
+        const d = 0.001;
+        const ext = [lng - d, lat - d, lng + d, lat + d].map((v) => v.toFixed(6)).join(",");
+        const data = await jsonp(`${DIBA_SITAC}/identify?geometry=${lng.toFixed(6)},${lat.toFixed(6)}&geometryType=esriGeometryPoint&sr=4326&layers=all:4,5,7,8,9&tolerance=0&mapExtent=${ext}&imageDisplay=200,200,96&returnGeometry=false&f=json`);
+        if (data?.error) throw new Error(data.error.message || "error del servicio");
+        const res = asArray(data?.results);
+        const pick = (id) => res.filter((r) => r.layerId === id).map((r) => ({ ...(r.attributes || {}), _value: r.value }));
+        return {
+          clas: pick(4)[0] || null,
+          qual: pick(5),
+          pein: pick(7).map((a) => a["Nom PEIN"]).filter(Boolean),
+          natura: pick(8).map((a) => `${a.Nom || "Espacio Natura 2000"}${a["És ZEPA?"] === "Sí" ? " (ZEPA)" : ""}`),
+          parcs: pick(9).map((a) => a["Nom oficial"] || a.Nom).filter(Boolean)
+        };
+      }
+
+      const MUC_CLASES = {
+        SUC: "Suelo urbano consolidado",
+        SUNC: "Suelo urbano no consolidado",
+        SUD: "Suelo urbanizable delimitado",
+        SND: "Suelo urbanizable no delimitado",
+        SUND: "Suelo urbanizable no delimitado",
+        SNU: "Suelo no urbanizable"
+      };
+
+      const afRow = (label, value, kind = "") =>
+        `<div class="afeccion-row"><span class="afeccion-label">${esc(label)}</span><span class="afeccion-val${kind ? ` ${kind}` : ""}">${value}</span></div>`;
+      const fmtDepth = (m) => `${m.toFixed(1).replace(".", ",")} m`;
+
+      function floodText(r, label) {
+        if (!r.inside) return { html: `No · fuera de la zona de 500 años`, kind: "no" };
+        const prob = r.period === 10 ? "alta probabilidad" : r.period === 100 ? "probabilidad media" : "baja probabilidad";
+        return { html: `Sí · periodo de ${r.period} años (${prob}) · calado estimado ${esc(fmtDepth(r.depth))}`, kind: "yes", label };
+      }
+
+      let afeccionesSeq = 0;
+
+      function resetAfecciones() {
+        afeccionesSeq++;
+        state.afecciones = null;
+        setText("afeccionesBadge", "…");
+        const wait = `<div class="afeccion-row muted">Esperando los datos de la parcela...</div>`;
+        const list = document.getElementById("afeccionesList");
+        const urban = document.getElementById("urbanList");
+        if (list) list.innerHTML = wait;
+        if (urban) urban.innerHTML = wait;
+      }
+
+      async function loadAfecciones(lat, lng) {
+        const seq = ++afeccionesSeq;
+        const stale = () => seq !== afeccionesSeq;
+        const list = document.getElementById("afeccionesList");
+        const urban = document.getElementById("urbanList");
+        if (!list || !urban) return;
+        list.innerHTML = `<div class="afeccion-row muted">Consultando servicios oficiales...</div>`;
+        urban.innerHTML = `<div class="afeccion-row muted">Consultando planeamiento...</div>`;
+        setText("afeccionesBadge", "…");
+        state.afecciones = null;
+
+        const cat = inCatalonia(lat, lng);
+        const [fluv, mar, sigpac, elev, diba] = await Promise.allSettled([
+          checkFlood(lat, lng, "fluvial"),
+          checkFlood(lat, lng, "marina"),
+          checkSigpac(lat, lng),
+          checkElevation(lat, lng),
+          cat ? checkDiba(lat, lng) : Promise.resolve(null)
+        ]);
+        if (stale()) return;
+
+        const na = `<span>No disponible ahora mismo</span>`;
+        const summary = { lat, lng, rows: [], urban: [] };
+        let warnings = 0;
+        let html = "";
+
+        if (fluv.status === "fulfilled") {
+          const t = floodText(fluv.value);
+          if (fluv.value.inside) warnings++;
+          html += afRow("Inundable (ríos)", t.html, t.kind);
+          summary.rows.push(["Inundable (ríos)", t.html.replace(/<[^>]+>/g, "")]);
+        } else html += afRow("Inundable (ríos)", na, "na");
+
+        if (mar.status === "fulfilled") {
+          const t = floodText(mar.value);
+          if (mar.value.inside) warnings++;
+          html += afRow("Inundable (costa)", t.html, t.kind);
+          summary.rows.push(["Inundable (costa)", t.html.replace(/<[^>]+>/g, "")]);
+        } else html += afRow("Inundable (costa)", na, "na");
+
+        if (cat) {
+          if (diba.status === "fulfilled" && diba.value) {
+            const v = diba.value;
+            const prot = [...v.natura.map((n) => `Red Natura 2000: ${n}`), ...v.pein.map((n) => `PEIN: ${n}`), ...v.parcs.map((n) => `Parque: ${n}`)];
+            if (prot.length) warnings++;
+            const txt = prot.length ? prot.map(esc).join("<br/>") : "No · fuera de espacios protegidos";
+            html += afRow("Espacios protegidos", txt, prot.length ? "yes" : "no");
+            summary.rows.push(["Espacios protegidos", prot.length ? prot.join(" · ") : "No"]);
+          } else html += afRow("Espacios protegidos", na, "na");
+        } else {
+          html += afRow("Espacios protegidos", "Por ahora solo en Cataluña", "na");
+        }
+
+        if (sigpac.status === "fulfilled") {
+          const p = sigpac.value;
+          if (p) {
+            const parts = [p.uso_sigpac ? titleCase(String(p.uso_sigpac)) : "", Number.isFinite(Number(p.pendiente)) ? `pendiente ${p.pendiente} %` : "",
+              p.poligono != null ? `pol. ${p.poligono} · parc. ${p.parcela} · rec. ${p.recinto}` : ""].filter(Boolean);
+            html += afRow("SIGPAC", esc(parts.join(" · ")));
+            summary.rows.push(["SIGPAC", parts.join(" · ")]);
+          } else html += afRow("SIGPAC", "Sin recinto en este punto", "na");
+        } else html += afRow("SIGPAC", na, "na");
+
+        // Altitud: Open-Meteo (modelo Copernicus 90 m) y, si falla, la del recinto SIGPAC
+        const sigAlt = sigpac.status === "fulfilled" ? Number(sigpac.value?.altitud) : NaN;
+        const altitude = elev.status === "fulfilled" && elev.value !== null ? elev.value : (Number.isFinite(sigAlt) && sigpac.value?.altitud != null ? sigAlt : null);
+        if (altitude !== null) {
+          html += afRow("Altitud", `${esc(fmtInt(Math.round(altitude)))} m sobre el nivel del mar`);
+          summary.rows.push(["Altitud", `${Math.round(altitude)} m`]);
+        } else html += afRow("Altitud", na, "na");
+
+        list.innerHTML = html;
+        setText("afeccionesBadge", warnings ? `${warnings} ${warnings === 1 ? "aviso" : "avisos"}` : "Sin avisos");
+
+        // Urbanismo
+        let uhtml = "";
+        if (!cat) {
+          uhtml = `<div class="afeccion-row muted">De momento el planeamiento solo está integrado para la provincia de Barcelona. Consulta el visor urbanístico de tu ayuntamiento o comunidad autónoma.</div>`;
+        } else if (diba.status !== "fulfilled") {
+          uhtml = afRow("Planeamiento", na, "na");
+        } else if (!diba.value?.clas && !diba.value?.qual.length) {
+          uhtml = `<div class="afeccion-row muted">El Mapa Urbanístico de Catalunya solo está integrado aquí para la provincia de Barcelona. Consúltalo en el <a href="https://dtes.gencat.cat/muc-visor/AppJava/home.do" target="_blank" rel="noopener">visor del MUC ↗</a>.</div>`;
+        } else {
+          const c = diba.value.clas;
+          if (c) {
+            const label = MUC_CLASES[c._value] ? `${MUC_CLASES[c._value]} (${c._value})` : (c["Classificació"] || c._value || "—");
+            uhtml += afRow("Clasificación", esc(label));
+            summary.urban.push(["Clasificación", label]);
+          }
+          diba.value.qual.forEach((q) => {
+            const txt = `${q["Qualificació"] || q._value || ""}${q.D_QUAL_AJT ? ` · ${q.D_QUAL_AJT}` : ""}`;
+            uhtml += afRow("Calificación", esc(txt));
+            summary.urban.push(["Calificación", txt]);
+          });
+          uhtml += `<div class="afeccion-row muted">Fuente: Mapa Urbanístico de Catalunya (síntesis del planeamiento). Confirma siempre con el planeamiento vigente del ayuntamiento.</div>`;
+        }
+        urban.innerHTML = uhtml;
+        state.afecciones = summary;
+      }
+
+      // ---------- Herramientas: compartir, Street View, exportar parcela ----------
+      function currentShareUrl() {
+        const params = `data=${state.lat.toFixed(6)},${state.lng.toFixed(6)}${state.rc ? `&rc=${encodeURIComponent(state.rc)}` : ""}`;
+        return `${location.origin}${location.pathname}#${params}`;
+      }
+
+      function syncDataTools() {
+        const sv = document.getElementById("lnkStreetView");
+        if (sv) sv.href = `https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=${state.lat.toFixed(6)},${state.lng.toFixed(6)}`;
+        const hasParcel = Boolean(state.catastro?.parcel?.polygons?.length);
+        ["btnExportGeoJson", "btnExportKml"].forEach((id) => {
+          const b = document.getElementById(id);
+          if (b) b.disabled = !hasParcel;
+        });
+        if (state.mode === "data" && history.replaceState) {
+          history.replaceState(null, "", currentShareUrl());
+        }
+      }
+
+      document.getElementById("btnShareSpot")?.addEventListener("click", async () => {
+        const url = currentShareUrl();
+        const title = state.rc ? `Parcela ${state.rc} · Viviendia Data` : "Viviendia Data";
+        if (navigator.share && window.matchMedia("(max-width: 768px)").matches) {
+          try {
+            await navigator.share({ title, url });
+            return;
+          } catch (_) {}
+        }
+        try {
+          await navigator.clipboard.writeText(url);
+          showToast("Enlace copiado");
+        } catch (_) {
+          window.prompt("Copia el enlace:", url);
+        }
+      });
+
+      function downloadText(filename, mime, text) {
+        const blob = new Blob([text], { type: mime });
+        const a = document.createElement("a");
+        a.href = URL.createObjectURL(blob);
+        a.download = filename;
+        document.body.appendChild(a);
+        a.click();
+        setTimeout(() => {
+          URL.revokeObjectURL(a.href);
+          a.remove();
+        }, 500);
+      }
+
+      // [lat, lng] (Leaflet) → [lng, lat] cerrado (GeoJSON)
+      const closeRing = (ring) => {
+        const pts = ring.map(([la, ln]) => [Number(ln.toFixed(7)), Number(la.toFixed(7))]);
+        const [f, l] = [pts[0], pts[pts.length - 1]];
+        if (f && l && (f[0] !== l[0] || f[1] !== l[1])) pts.push(f);
+        return pts;
+      };
+
+      function parcelGeoJson() {
+        const cat = state.catastro;
+        const polys = cat?.parcel?.polygons || [];
+        const coords = polys.map((rings) => rings.map(closeRing));
+        return {
+          type: "FeatureCollection",
+          features: [{
+            type: "Feature",
+            properties: {
+              referencia_catastral: cat?.rc14 || state.rc,
+              direccion: state.direccion || "",
+              municipio: state.municipio || "",
+              superficie_m2: cat?.parcel?.area ?? null,
+              fuente: "Dirección General del Catastro (INSPIRE)"
+            },
+            geometry: coords.length === 1 ? { type: "Polygon", coordinates: coords[0] } : { type: "MultiPolygon", coordinates: coords }
+          }]
+        };
+      }
+
+      const xmlEsc = (t) => String(t ?? "").replace(/[<>&"']/g, (c) => ({ "<": "&lt;", ">": "&gt;", "&": "&amp;", '"': "&quot;", "'": "&apos;" }[c]));
+
+      function parcelKml() {
+        const cat = state.catastro;
+        const polys = (cat?.parcel?.polygons || []).map((rings) => rings.map(closeRing));
+        const ringKml = (ring) => `<coordinates>${ring.map(([x, y]) => `${x},${y},0`).join(" ")}</coordinates>`;
+        const polyKml = (rings) => `<Polygon><outerBoundaryIs><LinearRing>${ringKml(rings[0])}</LinearRing></outerBoundaryIs>${rings.slice(1).map((r) => `<innerBoundaryIs><LinearRing>${ringKml(r)}</LinearRing></innerBoundaryIs>`).join("")}</Polygon>`;
+        const geom = polys.length === 1 ? polyKml(polys[0]) : `<MultiGeometry>${polys.map(polyKml).join("")}</MultiGeometry>`;
+        return `<?xml version="1.0" encoding="UTF-8"?>
+<kml xmlns="http://www.opengis.net/kml/2.2"><Document><name>${xmlEsc(cat?.rc14)}</name>
+<Style id="parcela"><LineStyle><color>ffffd5e9</color><width>2</width></LineStyle><PolyStyle><color>40fc84c0</color></PolyStyle></Style>
+<Placemark><name>${xmlEsc(cat?.rc14)}</name><description>${xmlEsc(state.direccion)} · Fuente: Dirección General del Catastro</description><styleUrl>#parcela</styleUrl>${geom}</Placemark>
+</Document></kml>`;
+      }
+
+      document.getElementById("btnExportGeoJson")?.addEventListener("click", () => {
+        if (!state.catastro?.parcel?.polygons?.length) return;
+        downloadText(`parcela_${state.catastro.rc14}.geojson`, "application/geo+json", JSON.stringify(parcelGeoJson(), null, 2));
+      });
+      document.getElementById("btnExportKml")?.addEventListener("click", () => {
+        if (!state.catastro?.parcel?.polygons?.length) return;
+        downloadText(`parcela_${state.catastro.rc14}.kml`, "application/vnd.google-earth.kml+xml", parcelKml());
+      });
+
+      // Enlace compartido: #data=lat,lng&rc=XXXX
+      function readShareHash() {
+        const m = location.hash.match(/^#data=(-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?)(?:&rc=([0-9A-Za-z]{14}(?:[0-9A-Za-z]{6})?))?/);
+        if (!m) return null;
+        const lat = parseFloat(m[1]);
+        const lng = parseFloat(m[2]);
+        if (!(lat >= 27 && lat <= 44.5 && lng >= -19 && lng <= 5)) return null;
+        return { lat, lng, rc: (m[3] || "").toUpperCase() };
+      }
 
       // =====================================================================
       // 8. CONMUTADOR UNIFICADO CONSERVANDO CENTRO Y ZOOM EXACTOS DEL MAPA
@@ -5205,6 +5959,11 @@
       updateWalkEnvironmentAndDistances(DEFAULT_GPS.lat, DEFAULT_GPS.lng, DEFAULT_GPS.city);
       forceMapRefresh([DEFAULT_GPS.lat, DEFAULT_GPS.lng], 15);
       initSupabase();
+
+      const sharedSpot = readShareHash();
+      if (sharedSpot) {
+        setAppMode("data", { centerTarget: true, lat: sharedSpot.lat, lng: sharedSpot.lng, rc: sharedSpot.rc });
+      }
     })();
   </script>
 </body>

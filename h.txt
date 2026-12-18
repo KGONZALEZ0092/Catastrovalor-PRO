@@ -1,0 +1,14 @@
+HTTP/1.1 200 Connection Established
+
+HTTP/1.1 200 OK
+Cache-Control: must-revalidate,max-age=0,public
+Transfer-Encoding: chunked
+Content-Type: application/json; charset=UTF-8
+ETag: "59ee7a31"
+Vary: Origin
+Server: Microsoft-IIS/10.0
+X-Content-Type-Options: nosniff
+Set-Cookie: AGS_ROLES=sym-gcm|1|10KqIpUX5RPPQVYia46TUg==|4Jxj0g_ooNxJdqLyQxx9i30-X5fUb_-1Cv7AJlt2; Max-Age=60; Expires=Fri, 18 Dec 2026 10:51:18 GMT; Path=/arcgis/rest; HttpOnly; SameSite=Lax
+Date: Fri, 18 Dec 2026 10:50:17 GMT
+client-IP: 160.79.106.150
+
