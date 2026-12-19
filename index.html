@@ -63,18 +63,18 @@
       --s-app: #eef2f7; --s-2: #f8fafc; --s-3: #f1f5f9; --s-4: #e2e8f0; --p-2: #f5f3ff; --p-3: #ede9fe;
       --s0-rgb: 255, 255, 255; --s1-rgb: 241, 245, 249; --p0-rgb: 255, 255, 255; --p1-rgb: 245, 240, 255;
       --tx-1: #0f172a; --tx-2: #1e293b; --tx-3: #334155; --tx-mute: #5b6b82;
-      --tx-ok: #15803d; --tx-green: #15803d; --tx-warn: #a16207; --tx-err: #b91c1c;
+      --tx-ok: #166534; --tx-green: #166534; --tx-warn: #a16207; --tx-err: #b91c1c;
       --tx-purple-l: #6b21a8; --tx-purple: #7e22ce; --tx-info: #0e7490;
-      --green-rgb: 22, 163, 74; --purple-rgb: 147, 51, 234; --slate-rgb: 100, 116, 139;
+      --green-rgb: 21, 128, 61; --purple-rgb: 147, 51, 234; --slate-rgb: 100, 116, 139;
       --sh-k: 0.3;
       --tram-bg: #ffffff; --tram-bg-h: #f1f5f9; --pin-bg-h: #ecfdf3; --pin-seen-bg: #f1f5f9;
       --bg-app: #eef2f7;
       --bg-glass: rgba(255, 255, 255, 0.95);
       --bg-card: rgba(248, 250, 252, 0.96);
-      --accent: #16a34a;
-      --accent-light: #15803d;
-      --accent-strong: #16a34a;
-      --accent-deep: #166534;
+      --accent: #15803d;
+      --accent-light: #14532d;
+      --accent-strong: #15803d;
+      --accent-deep: #14532d;
       --accent-contrast: #ffffff;
       --accent-soft: rgba(22, 163, 74, 0.12);
       --accent-border: rgba(22, 163, 74, 0.42);
@@ -192,25 +192,19 @@
     html[data-theme="dark"] .leaflet-control-attribution a { color: #86efac; }
     html[data-theme="light"] .brand-word { text-shadow: 0 0 2px #fff, 0 0 8px rgba(255, 255, 255, 0.95), 0 0 14px rgba(255, 255, 255, 0.8); }
 
-    /* Tarjeta de precio de la zona al tocar el mapa (móvil) */
-    .zone-popup .leaflet-popup-content-wrapper {
-      background: var(--bg-glass); color: var(--tx-1);
-      border: 1.5px solid var(--accent-border); border-radius: 14px;
-      box-shadow: 0 10px 26px rgba(0, 0, 0, calc(0.6 * var(--sh-k)));
+    /* Precios escritos sobre el mapa (capas de compra y alquiler) */
+    .area-lbl { width: 0 !important; height: 0 !important; background: none; border: 0; }
+    .area-lbl > span {
+      position: absolute; left: 0; top: 0; transform: translate(-50%, -50%);
+      white-space: nowrap; pointer-events: none;
+      font-family: 'Plus Jakarta Sans', system-ui, sans-serif; font-size: 11px; font-weight: 800; line-height: 1.2;
+      padding: 2px 7px; border-radius: 999px;
+      background: rgba(var(--s0-rgb), 0.86); color: var(--tx-1);
+      border: 1.5px solid #f97316;
+      box-shadow: 0 2px 6px rgba(0, 0, 0, calc(0.45 * var(--sh-k)));
     }
-    .zone-popup .leaflet-popup-tip { background: var(--bg-glass); border: 1.5px solid var(--accent-border); }
-    .zone-popup .leaflet-popup-content { margin: 12px 14px; font-size: 0.82rem; line-height: 1.4; }
-    .zone-popup a.leaflet-popup-close-button { color: var(--tx-mute); width: 28px; height: 28px; font-size: 22px; }
-    .zp-body { display: flex; flex-direction: column; gap: 10px; padding-right: 10px; }
-    .zp-sec + .zp-sec { border-top: 1px solid rgba(var(--slate-rgb), 0.25); padding-top: 9px; }
-    .zp-title { font-weight: 800; color: var(--accent-light); margin-bottom: 3px; }
-    .zp-big { font-size: 1.25rem; font-weight: 900; color: var(--tx-1); }
-    .zp-muted { color: var(--tx-mute); font-size: 0.74rem; }
-    .zp-btn {
-      font-family: inherit; font-weight: 800; font-size: 0.8rem; cursor: pointer;
-      background: var(--accent-soft); color: var(--accent-light);
-      border: 1.5px solid var(--accent-border); border-radius: 999px; padding: 9px 12px; min-height: 40px;
-    }
+    .area-lbl > span small { font-size: 9px; font-weight: 700; opacity: 0.75; margin-left: 1px; }
+    .area-lbl.lbl-rent > span { border-color: #0ea5e9; }
 
     .theme-toggle-btn {
       width: 36px; height: 36px; border-radius: 999px;
@@ -534,7 +528,7 @@
 
     @media (max-width: 768px) {
       body.mode-data .map-floating-controls {
-        top: 158px;
+        top: 68px;
         right: 10px;
       }
     }
@@ -1008,16 +1002,44 @@
     }
 
     @media (max-width: 768px) {
-      .data-mobile-bar { display: flex; }
+      /* Móvil: los botones de Data van en la cabecera, a la derecha del nombre y junto al tema */
+      .data-top-bar {
+        top: 10px; left: auto; right: 52px; height: 50px;
+        background: transparent; border: 0; box-shadow: none; backdrop-filter: none;
+        padding: 0; justify-content: center;
+      }
+      .data-mobile-bar { display: flex; justify-content: flex-end; gap: 4px; }
+      .mb-ico {
+        position: relative; width: 32px; height: 32px; padding: 0; font-size: 15px;
+        background: var(--bg-glass); border: 1.5px solid var(--accent-border);
+        box-shadow: 0 3px 10px rgba(0, 0, 0, calc(0.45 * var(--sh-k)));
+      }
+      .data-top-bar.expanded #btnDataMobileExpand, .mb-ico.ruler-active { background: var(--accent-soft); border-color: var(--accent); }
+      .mb-badge {
+        position: absolute; top: -5px; right: -5px; min-width: 16px; height: 16px; padding: 0 4px;
+        border-radius: 8px; font-size: 0.62rem; font-weight: 900; line-height: 16px;
+        background: var(--accent-strong); color: var(--accent-contrast);
+      }
       .data-collapsible {
         display: none !important;
-        flex-direction: column;
-        align-items: stretch;
-        padding-top: 6px;
-        border-top: 1px solid rgba(var(--slate-rgb), 0.16);
+        position: fixed; top: 64px; left: 10px; right: 10px;
+        flex-direction: column; align-items: stretch;
+        background: var(--bg-glass); backdrop-filter: blur(14px);
+        border: 1px solid var(--accent-border); border-radius: 16px;
+        padding: 10px 12px;
+        box-shadow: 0 10px 26px rgba(0, 0, 0, calc(0.5 * var(--sh-k)));
       }
       .data-top-bar.expanded .data-collapsible { display: flex !important; }
       .data-search-box { max-width: 100%; }
+      body.mode-data .theme-toggle-btn { width: 34px; height: 34px; font-size: 15px; }
+      body.mode-data .brand-word { font-size: 0.9rem; }
+      body.mode-data .brand-gp-icon { width: 24px; height: 24px; }
+      body.mode-data .brand-anchor { gap: 5px; }
+      /* En el desplegable del móvil sobran los botones que ya están en la cabecera */
+      #btnToggleRulerDesktop, #btnShowPopupDesktop, #btnOpenCompareDesktop, #btnOpenTechDesktop { display: none !important; }
+    }
+    @media (max-width: 360px) {
+      body.mode-data .brand-word { display: none; }
     }
 
     #leftPublicBox {
@@ -2172,8 +2194,8 @@
         left: 8px;
         right: 8px;
         width: auto;
-        top: 112px;
-        max-height: 58vh;
+        top: 64px;
+        max-height: 62vh;
         z-index: 1300;
       }
       .afeccion-row { grid-template-columns: 1fr; gap: 2px; }
@@ -2396,15 +2418,13 @@
   <div id="dataOverlay">
     <div class="data-top-bar" id="dataTopBar">
       <div class="data-mobile-bar">
-        <button type="button" class="btn-mini-pill" id="btnDataMobileExpand">
-          🔍 Buscar / Capas <span id="dataLayersCount">1</span>
+        <button type="button" class="btn-mini-pill mb-ico" id="btnDataMobileExpand" aria-label="Buscar y capas" title="Buscar y capas">
+          🔍<span class="mb-badge" id="dataLayersCount">1</span>
         </button>
-        <div style="display:flex;gap:6px;align-items:center;">
-          <button type="button" class="btn-mini-pill" id="btnToggleRulerMobile">📏 Medir</button>
-          <button type="button" class="btn-mini-pill" id="btnShowPopupMobile" style="display:none;">📋 Ficha</button>
-          <button type="button" class="btn-mini-pill" id="btnOpenCompareMobile" aria-label="Comparador">⚖️ <span class="cmp-count" data-cmp-count hidden>0</span></button>
-          <button type="button" class="btn-mini-pill" id="btnDataMobileValor">📊 Valoración</button>
-        </div>
+        <button type="button" class="btn-mini-pill mb-ico" id="btnToggleRulerMobile" aria-label="Medir" title="Medir">📏</button>
+        <button type="button" class="btn-mini-pill mb-ico" id="btnShowPopupMobile" style="display:none;" aria-label="Mostrar ficha" title="Mostrar ficha">📋</button>
+        <button type="button" class="btn-mini-pill mb-ico" id="btnOpenCompareMobile" aria-label="Comparador" title="Comparador">⚖️<span class="cmp-count mb-badge" data-cmp-count hidden>0</span></button>
+        <button type="button" class="btn-mini-pill mb-ico" id="btnDataMobileValor" aria-label="Valoración" title="Valoración">📊</button>
       </div>
 
       <div class="data-collapsible">
@@ -5565,9 +5585,6 @@
         if (state.mode === "data") {
           if (state.rulerActive) {
             addRulerPoint(e.latlng.lat, e.latlng.lng);
-          } else if (!CAN_HOVER && (state.dataLayers.precio || state.dataLayers.alquiler)) {
-            // Móvil con capas de precio: primero el precio de la zona; la parcela, con el botón
-            showZoneInfoPopup(e.latlng);
           } else {
             inspectPointData(e.latlng.lat, e.latlng.lng);
           }
@@ -6372,6 +6389,9 @@
       // Paneles para ordenar las capas: ortofoto histórica < capas temáticas < Catastro < parcela
       mainMap.createPane("orthoHistPane").style.zIndex = 240;
       mainMap.createPane("thematicPane").style.zIndex = 330;
+      const lblPane = mainMap.createPane("thematicLabels");
+      lblPane.style.zIndex = 460;
+      lblPane.style.pointerEvents = "none";
       mainMap.createPane("catastroPane").style.zIndex = 360;
       catastroWms.options.pane = "catastroPane";
 
@@ -7128,50 +7148,71 @@
       const fmtPct = (v) => (v == null || !Number.isFinite(v) ? "" : `${v > 0 ? "+" : ""}${v.toLocaleString("es-ES", { useGrouping: "always", maximumFractionDigits: 1 })} %`);
 
 
-      function priceHow(p) {
-        return p.k === "o" ? `Valor tasado oficial${p.y != null ? ` · ${fmtPct(p.y)} en un año` : ""}`
-          : p.k === "e" ? "Estimación a partir del alquiler oficial del municipio"
-          : "Sin dato municipal: media de la provincia";
+      // ---------- Etiquetas de precio pintadas sobre el mapa ----------
+      // Cada zona lleva su precio escrito si cabe en pantalla (sin pasar el ratón ni tocar)
+      function areaLabelPoint(l) {
+        if (l._vvLbl !== undefined) return l._vvLbl;
+        const g = l.feature?.geometry;
+        let pt = null;
+        try { pt = l.getCenter(); } catch (_) { pt = null; }
+        if (!pt || !pointInGeometry(g, pt.lng, pt.lat)) {
+          pt = null;
+          const bb = l.getBounds();
+          // Busca un punto interior en una rejilla (las zonas con forma de "C" no contienen su centro)
+          for (let i = 1; i < 8 && !pt; i++) {
+            for (let j = 1; j < 8 && !pt; j++) {
+              const lat = bb.getSouth() + (bb.getNorth() - bb.getSouth()) * ((i * 3) % 8) / 8;
+              const lng = bb.getWest() + (bb.getEast() - bb.getWest()) * ((j * 5) % 8) / 8;
+              if (pointInGeometry(g, lng, lat)) pt = L.latLng(lat, lng);
+            }
+          }
+        }
+        l._vvLbl = pt;
+        return pt;
       }
 
-      async function showZoneInfoPopup(latlng) {
-        const { lat, lng } = latlng;
-        const popup = L.popup({ className: "zone-popup", maxWidth: 270, autoPanPaddingTopLeft: [10, 175], autoPanPaddingBottomRight: [10, 80] })
-          .setLatLng(latlng)
-          .setContent(`<div class="zp-body"><div class="zp-muted">Consultando precios de la zona…</div></div>`)
-          .openOn(mainMap);
-        const blocks = [];
-        if (state.dataLayers.precio) {
-          const data = await fetchJsonCached(`${DATA_BASE}precios_mapa.json`, 30000).catch(() => null);
-          const f = data && (data.features || []).find((ft) => pointInGeometry(ft.geometry, lng, lat));
-          if (f) {
-            const p = f.properties;
-            blocks.push(`<div class="zp-sec"><div class="zp-title">🏠 Compra · ${esc(p.n)}</div>
-              <div class="zp-big">${p.k === "e" ? "≈ " : ""}${esc(fmtEur(p.v))}/m²</div>
-              <div class="zp-muted">${esc(priceHow(p))}</div></div>`);
-          } else {
-            blocks.push(`<div class="zp-sec"><div class="zp-title">🏠 Compra</div><div class="zp-muted">Sin dato de precio en este punto</div></div>`);
+      // Zona más grande que la pantalla: punto de la zona dentro de la parte visible
+      function visibleInnerPoint(l, bb, inner) {
+        const s = Math.max(bb.getSouth(), inner.getSouth()), n = Math.min(bb.getNorth(), inner.getNorth());
+        const w = Math.max(bb.getWest(), inner.getWest()), e = Math.min(bb.getEast(), inner.getEast());
+        if (s >= n || w >= e) return null;
+        const g = l.feature?.geometry;
+        // Empieza por arriba para no tapar el punto seleccionado (que suele quedar en el centro)
+        for (const fy of [0.7, 0.3, 0.85, 0.15, 0.5]) {
+          for (const fx of [0.5, 0.3, 0.7, 0.15, 0.85]) {
+            const lat = s + (n - s) * fy, lng = w + (e - w) * fx;
+            if (pointInGeometry(g, lng, lat)) return L.latLng(lat, lng);
           }
         }
-        if (state.dataLayers.alquiler) {
-          const r = await rentSectionAt(lat, lng).catch(() => null);
-          if (r && (r.vc != null || r.vu != null)) {
-            const rows = [];
-            if (r.vc != null) rows.push(`<div>Pisos: <strong>${esc(fmtRent(r.vc))}</strong>${r.mc ? ` · ${esc(fmtEur(r.mc))}/mes` : ""}</div>`);
-            if (r.vu != null) rows.push(`<div>Casas: <strong>${esc(fmtRent(r.vu))}</strong>${r.mu ? ` · ${esc(fmtEur(r.mu))}/mes` : ""}</div>`);
-            blocks.push(`<div class="zp-sec"><div class="zp-title">🔑 Alquiler · sección ${esc(r.c)}</div>${rows.join("")}
-              <div class="zp-muted">Mediana ${esc(String(r.y))} · Ministerio de Vivienda</div></div>`);
-          } else {
-            blocks.push(`<div class="zp-sec"><div class="zp-title">🔑 Alquiler</div><div class="zp-muted">Sin índice de alquiler en este punto</div></div>`);
-          }
+        return null;
+      }
+
+      function renderAreaLabels(map, group, layers, text, cls, minW = 56, minH = 20, cap = 220) {
+        group.clearLayers();
+        const view = map.getBounds();
+        const inner = view.pad(-0.08);
+        let n = 0;
+        for (const l of layers) {
+          if (n >= cap) break;
+          if (!l.feature || !l.getBounds) continue;
+          const bb = l.getBounds();
+          if (!view.intersects(bb)) continue;
+          const nw = map.latLngToContainerPoint(bb.getNorthWest());
+          const se = map.latLngToContainerPoint(bb.getSouthEast());
+          if (se.x - nw.x < minW || se.y - nw.y < minH) continue;
+          let pt = areaLabelPoint(l);
+          if (!pt || !inner.contains(pt)) pt = visibleInnerPoint(l, bb, inner);
+          if (!pt) continue;
+          const html = text(l.feature.properties);
+          if (!html) continue;
+          L.marker(pt, {
+            pane: "thematicLabels",
+            interactive: false,
+            keyboard: false,
+            icon: L.divIcon({ className: `area-lbl ${cls}`, html: `<span>${html}</span>`, iconSize: null })
+          }).addTo(group);
+          n++;
         }
-        if (!mainMap.hasLayer(popup)) return;
-        popup.setContent(`<div class="zp-body">${blocks.join("")}
-          <button type="button" class="zp-btn" data-zp-parcel>📋 Ver la parcela de este punto</button></div>`);
-        popup.getElement()?.querySelector("[data-zp-parcel]")?.addEventListener("click", () => {
-          mainMap.closePopup(popup);
-          inspectPointData(lat, lng);
-        });
       }
 
       const PriceLayer = L.Layer.extend({
@@ -7180,6 +7221,8 @@
         },
         onAdd(map) {
           this._group = L.layerGroup().addTo(map);
+          this._labels = L.layerGroup().addTo(map);
+          map.on("moveend", this._renderLabels, this);
           fetchJsonCached(`${DATA_BASE}precios_mapa.json`, 30000).then((data) => {
             if (!this._map) return;
             this._geo = L.geoJSON(data, {
@@ -7193,11 +7236,25 @@
                 if (CAN_HOVER) l.bindTooltip(`<strong>${esc(p.n)}</strong><br/>${p.k === "e" ? "≈ " : ""}${esc(fmtEur(p.v))}/m²<br/><span style="opacity:.75">${how}</span>`, { sticky: true });
               }
             }).addTo(this._group);
+            this._renderLabels();
           }).catch(() => showToast("No se pudo cargar la capa de precios"));
         },
         onRemove(map) {
+          map.off("moveend", this._renderLabels, this);
           map.removeLayer(this._group);
+          map.removeLayer(this._labels);
           this._geo = null;
+        },
+        _renderLabels() {
+          const map = this._map;
+          if (!map || !this._geo) return;
+          // Con el alquiler activo y mucho zoom, mandan las etiquetas del alquiler (más detalle)
+          if (map.getZoom() < 9 || (state.dataLayers.alquiler && map.getZoom() >= RENT_MIN_ZOOM)) {
+            this._labels.clearLayers();
+            return;
+          }
+          renderAreaLabels(map, this._labels, this._geo.getLayers(),
+            (p) => `${p.k === "e" ? "≈" : p.k === "p" ? "~" : ""}${esc(fmtEur(p.v))}<small>/m²</small>`, "lbl-price", 64, 22);
         },
         getAttribution() {
           return "Precios © Ministerio de Vivienda (valor tasado)";
@@ -7401,13 +7458,30 @@
         },
         onAdd(map) {
           this._group = L.layerGroup().addTo(map);
+          this._labels = L.layerGroup().addTo(map);
           map.on("moveend", this._update, this);
           this._update();
         },
         onRemove(map) {
           map.off("moveend", this._update, this);
           map.removeLayer(this._group);
+          map.removeLayer(this._labels);
           this._cells.clear();
+        },
+        _renderLabels() {
+          clearTimeout(this._lblTimer);
+          this._lblTimer = setTimeout(() => {
+            const map = this._map;
+            if (!map) return;
+            if (map.getZoom() < RENT_MIN_ZOOM) { this._labels.clearLayers(); return; }
+            const all = [];
+            this._group.eachLayer((g) => g.eachLayer?.((l) => all.push(l)));
+            renderAreaLabels(map, this._labels, all, (p) => {
+              const v = p.vc ?? p.vu;
+              return v == null ? "" : `${esc(fmtDec(v, 1))} €<small>/m²·mes</small>`;
+            }, "lbl-rent", 70, 20, 160);
+            thematicInstances.precio?._renderLabels?.();
+          }, 120);
         },
         getAttribution() {
           return "Alquiler © Ministerio de Vivienda (SERPAVI)";
@@ -7428,6 +7502,7 @@
             if (hint) hint.hidden = false;
             this._cells.forEach((l) => this._group.removeLayer(l));
             this._cells.clear();
+            this._renderLabels();
             return;
           }
           if (hint) hint.hidden = true;
@@ -7458,6 +7533,7 @@
                 onEachFeature: (f, l) => { if (CAN_HOVER) l.bindTooltip(rentTooltip(f.properties), { sticky: true }); }
               }).addTo(this._group);
               this._cells.set(k, lyr);
+              this._renderLabels();
             } catch (_) {
               this._cells.delete(k);
             }
