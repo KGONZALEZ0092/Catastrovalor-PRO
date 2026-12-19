@@ -1,0 +1,245 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>¿Cuánto vale tu casa? · Valoración orientativa</title>
+  <meta name="robots" content="noindex" />
+  <style>
+    :root { --brand: #6d28d9; --ink: #0f172a; --mute: #64748b; --line: #e2e8f0; --bg: #ffffff; --soft: #f8fafc; }
+    * { box-sizing: border-box; }
+    html, body { margin: 0; background: transparent; }
+    body { font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color: var(--ink); }
+    .w { max-width: 520px; margin: 0 auto; background: var(--bg); border: 1px solid var(--line); border-radius: 16px; padding: 20px; box-shadow: 0 8px 30px rgba(15, 23, 42, 0.08); }
+    h1 { font-size: 1.3rem; margin: 0 0 4px; }
+    .sub { color: var(--mute); font-size: 0.86rem; margin: 0 0 14px; line-height: 1.45; }
+    label { display: grid; gap: 4px; font-size: 0.78rem; font-weight: 700; color: #334155; }
+    input, select, textarea { font: inherit; font-size: 0.92rem; padding: 10px 12px; border: 1px solid #cbd5e1; border-radius: 10px; background: #fff; color: var(--ink); width: 100%; }
+    input:focus, select:focus, textarea:focus { outline: 2px solid var(--brand); outline-offset: 1px; border-color: transparent; }
+    .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .stack { display: grid; gap: 10px; }
+    button { font: inherit; font-weight: 800; cursor: pointer; border: 0; border-radius: 10px; padding: 12px 16px; background: var(--brand); color: #fff; font-size: 0.95rem; }
+    button.ghost { background: transparent; color: var(--brand); border: 1px solid var(--brand); }
+    button:disabled { opacity: 0.55; cursor: default; }
+    .sugg { border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
+    .sugg button { display: block; width: 100%; text-align: left; background: #fff; color: var(--ink); border-radius: 0; border-bottom: 1px solid var(--line); font-weight: 500; font-size: 0.84rem; padding: 9px 12px; }
+    .sugg button:last-child { border-bottom: 0; }
+    .sugg button:hover { background: var(--soft); }
+    .result { background: var(--soft); border-radius: 12px; padding: 14px; text-align: center; }
+    .big { font-size: 1.7rem; font-weight: 900; color: var(--brand); }
+    .range { font-size: 0.92rem; font-weight: 700; }
+    .note { font-size: 0.72rem; color: var(--mute); line-height: 1.45; }
+    .err { color: #b91c1c; font-size: 0.82rem; }
+    .ok { color: #166534; font-weight: 700; }
+    .check { display: flex; gap: 8px; align-items: flex-start; font-weight: 500; font-size: 0.76rem; color: #475569; line-height: 1.4; }
+    .check input { width: auto; margin-top: 2px; }
+    .brand { display: flex; justify-content: space-between; align-items: center; margin-top: 14px; font-size: 0.7rem; color: var(--mute); }
+    [hidden] { display: none !important; }
+  </style>
+  <script src="./config.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.1/dist/umd/supabase.js"></script>
+</head>
+<body>
+  <div class="w">
+    <h1>¿Cuánto vale tu casa?</h1>
+    <p class="sub" id="sub">Obtén una estimación orientativa al momento con datos oficiales del Ministerio de Vivienda.</p>
+
+    <!-- Paso 1 -->
+    <form class="stack" id="step1" autocomplete="off">
+      <label>Dirección de la vivienda
+        <input id="addr" placeholder="Calle, número y municipio" required />
+      </label>
+      <div class="sugg" id="sugg" hidden></div>
+      <div class="grid">
+        <label>Superficie construida (m²)<input id="sup" inputmode="numeric" placeholder="90" required /></label>
+        <label>Tipo
+          <select id="type"><option value="piso">Piso</option><option value="casa">Casa o chalet</option><option value="atico">Ático</option></select>
+        </label>
+        <label>Estado
+          <select id="cond"><option value="0">Buen estado</option><option value="10">Reformado</option><option value="-15">A reformar</option><option value="15">Obra nueva</option></select>
+        </label>
+        <label>Ascensor / planta
+          <select id="lift"><option value="0">Con ascensor o planta baja</option><option value="-10">Sin ascensor, planta alta</option></select>
+        </label>
+      </div>
+      <div class="err" id="err1" hidden></div>
+      <button type="submit" id="go">Calcular valor</button>
+    </form>
+
+    <!-- Paso 2 -->
+    <div class="stack" id="step2" hidden>
+      <div class="result">
+        <div class="note" id="where"></div>
+        <div class="big" id="val"></div>
+        <div class="range" id="range"></div>
+        <div class="note" id="basis"></div>
+      </div>
+      <form class="stack" id="lead">
+        <div class="note"><strong>¿Quieres una valoración profesional gratuita?</strong> Déjanos tus datos y te contactamos.</div>
+        <div class="grid">
+          <label>Nombre<input id="name" required /></label>
+          <label>Teléfono<input id="phone" inputmode="tel" /></label>
+        </div>
+        <label>Email<input id="email" type="email" /></label>
+        <label>Comentario (opcional)<textarea id="msg" rows="2" placeholder="Ej.: quiero vender en los próximos meses"></textarea></label>
+        <label class="check"><input type="checkbox" id="consent" required /> <span id="consentTxt"></span></label>
+        <div class="err" id="err2" hidden></div>
+        <button type="submit" id="send">Quiero que me contacten</button>
+        <button type="button" class="ghost" id="back">Calcular otra vivienda</button>
+      </form>
+      <div class="ok" id="done" hidden>✓ ¡Gracias! Te contactaremos muy pronto.</div>
+    </div>
+
+    <div class="brand"><span id="agencyName"></span><span>Datos: Ministerio de Vivienda · OpenStreetMap</span></div>
+  </div>
+
+  <script>
+    (function () {
+      "use strict";
+      const CFG = window.VIVIENDIA_CONFIG || {};
+      const q = new URLSearchParams(location.search);
+      const agentId = /^[0-9a-f-]{36}$/i.test(q.get("agente") || "") ? q.get("agente") : null;
+      const agency = (q.get("nombre") || "").slice(0, 80);
+      const color = /^[0-9a-f]{6}$/i.test(q.get("color") || "") ? `#${q.get("color")}` : null;
+      if (color) document.documentElement.style.setProperty("--brand", color);
+      const $ = (id) => document.getElementById(id);
+      $("agencyName").textContent = agency ? `Valoración ofrecida por ${agency}` : "";
+      $("consentTxt").textContent = `Acepto que ${agency || "la inmobiliaria"} trate mis datos para contactarme sobre esta valoración. Puedo pedir que se borren en cualquier momento.`;
+      const sb = CFG.supabaseUrl && CFG.supabaseAnonKey && window.supabase ? window.supabase.createClient(CFG.supabaseUrl, CFG.supabaseAnonKey, { auth: { persistSession: false } }) : null;
+
+      const fmt = (n) => String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, ".");
+      const eur = (n) => `${fmt(n)} €`;
+      const round1k = (n) => Math.round(n / 1000) * 1000;
+      const num = (v) => { const n = Number(String(v || "").replace(/\./g, "").replace(",", ".")); return Number.isFinite(n) ? n : null; };
+
+      // ---------- precios por municipio ----------
+      let pricesPromise = null;
+      const prices = () => (pricesPromise ||= fetch("./data/precios_mapa.json").then((r) => { if (!r.ok) throw new Error("precios"); return r.json(); }));
+      function inRing(x, y, ring) {
+        let inside = false;
+        for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+          const [xi, yi] = ring[i], [xj, yj] = ring[j];
+          if ((yi > y) !== (yj > y) && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) inside = !inside;
+        }
+        return inside;
+      }
+      function inGeom(g, x, y) {
+        const polys = g?.type === "Polygon" ? [g.coordinates] : g?.type === "MultiPolygon" ? g.coordinates : [];
+        return polys.some((r) => r.length && inRing(x, y, r[0]) && !r.slice(1).some((h) => inRing(x, y, h)));
+      }
+
+      // ---------- búsqueda de direcciones ----------
+      let picked = null, seq = 0, timer = null;
+      async function geocode(text) {
+        const url = `https://nominatim.openstreetmap.org/search?format=jsonv2&countrycodes=es&limit=5&addressdetails=1&accept-language=es&q=${encodeURIComponent(text)}`;
+        const r = await fetch(url);
+        if (!r.ok) throw new Error("geo");
+        return r.json();
+      }
+      function showSugg(list) {
+        const box = $("sugg");
+        box.innerHTML = "";
+        list.forEach((it) => {
+          const b = document.createElement("button");
+          b.type = "button";
+          b.textContent = it.display_name;
+          b.addEventListener("click", () => { picked = it; $("addr").value = it.display_name; box.hidden = true; });
+          box.appendChild(b);
+        });
+        box.hidden = !list.length;
+      }
+      $("addr").addEventListener("input", () => {
+        picked = null;
+        clearTimeout(timer);
+        const v = $("addr").value.trim();
+        if (v.length < 5) { $("sugg").hidden = true; return; }
+        const my = ++seq;
+        timer = setTimeout(async () => {
+          try { const list = await geocode(v); if (my === seq) showSugg(list); } catch (_) { /* se reintenta al calcular */ }
+        }, 600);
+      });
+
+      // ---------- cálculo ----------
+      let last = null;
+      const TYPE_ADJ = { piso: 0, casa: -3, atico: 8 };
+      $("step1").addEventListener("submit", async (e) => {
+        e.preventDefault();
+        const err = $("err1");
+        err.hidden = true;
+        const sup = num($("sup").value);
+        if (!sup || sup < 15 || sup > 5000) { err.textContent = "Escribe una superficie entre 15 y 5.000 m²."; err.hidden = false; return; }
+        $("go").disabled = true;
+        $("go").textContent = "Calculando…";
+        try {
+          if (!picked) {
+            const list = await geocode($("addr").value.trim());
+            if (!list.length) throw new Error("No encontramos esa dirección. Prueba con calle, número y municipio.");
+            picked = list[0];
+          }
+          const lat = +picked.lat, lng = +picked.lon;
+          const data = await prices();
+          const f = data.features.find((ft) => inGeom(ft.geometry, lng, lat));
+          if (!f || !f.properties.v) throw new Error("Aún no tenemos datos de precios para esa zona.");
+          const p = f.properties;
+          const adj = (TYPE_ADJ[$("type").value] || 0) + (+$("cond").value) + (+$("lift").value);
+          const pm2 = p.v * (1 + adj / 100);
+          const value = pm2 * sup;
+          const spread = p.k === "o" ? 0.1 : p.k === "e" ? 0.15 : 0.2;
+          last = { lat, lng, sup, pm2, value, municipio: p.n, address: picked.display_name };
+          $("where").textContent = picked.display_name;
+          $("val").textContent = eur(round1k(value));
+          $("range").textContent = `Entre ${eur(round1k(value * (1 - spread)))} y ${eur(round1k(value * (1 + spread)))}`;
+          const src = p.k === "o" ? "valor tasado medio del municipio (Ministerio de Vivienda)" : p.k === "e" ? "estimación a partir del alquiler oficial del municipio" : "media de la provincia";
+          $("basis").textContent = `${eur(pm2)}/m² en ${p.n}, según ${src}. Estimación orientativa, no es una tasación oficial.`;
+          $("step1").hidden = true;
+          $("step2").hidden = false;
+          $("lead").hidden = false;
+          $("done").hidden = true;
+        } catch (ex) {
+          err.textContent = ex.message && !/^(geo|precios)$/.test(ex.message) ? ex.message : "No se pudo calcular ahora mismo. Inténtalo de nuevo en unos minutos.";
+          err.hidden = false;
+        } finally {
+          $("go").disabled = false;
+          $("go").textContent = "Calcular valor";
+        }
+      });
+      $("back").addEventListener("click", () => { $("step2").hidden = true; $("step1").hidden = false; });
+
+      // ---------- envío del contacto ----------
+      $("lead").addEventListener("submit", async (e) => {
+        e.preventDefault();
+        const err = $("err2");
+        err.hidden = true;
+        const phone = $("phone").value.trim(), email = $("email").value.trim();
+        if (!phone && !email) { err.textContent = "Déjanos un teléfono o un email para poder contactarte."; err.hidden = false; return; }
+        const lead = {
+          agent_id: agentId, name: $("name").value.trim().slice(0, 120), phone: phone.slice(0, 40), email: email.slice(0, 160),
+          message: $("msg").value.trim().slice(0, 1000), address: last.address.slice(0, 300), municipio: last.municipio,
+          lat: last.lat, lng: last.lng, sup: Math.round(last.sup), estimate: Math.round(last.value), consent: true, source: "widget"
+        };
+        $("send").disabled = true;
+        try {
+          if (sb && agentId) {
+            const { error } = await sb.from("leads").insert(lead);
+            if (error) throw error;
+          } else {
+            // Sin agente o sin Supabase: demostración, se guarda en este navegador
+            const k = "viviendia_leads_v1";
+            const all = JSON.parse(localStorage.getItem(k) || "[]");
+            all.unshift({ ...lead, id: crypto.randomUUID ? crypto.randomUUID() : String(Date.now()), created_at: new Date().toISOString(), seen: false });
+            localStorage.setItem(k, JSON.stringify(all));
+          }
+          $("lead").hidden = true;
+          $("done").hidden = false;
+          parent !== window && parent.postMessage({ type: "viviendia-lead" }, "*");
+        } catch (ex) {
+          err.textContent = "No se pudo enviar. Inténtalo de nuevo en unos minutos.";
+          err.hidden = false;
+        } finally {
+          $("send").disabled = false;
+        }
+      });
+    })();
+  </script>
+</body>
+</html>
