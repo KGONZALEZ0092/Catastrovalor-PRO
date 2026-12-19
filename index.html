@@ -2201,6 +2201,113 @@
       }
       .afeccion-row { grid-template-columns: 1fr; gap: 2px; }
     }
+
+    /* =====================================================================
+       AJUSTES (móvil y escritorio)
+       ===================================================================== */
+    .settings-btn { width: 40px; height: 40px; border-radius: 50%; border: 1.5px solid var(--accent-border); background: rgba(var(--s0-rgb), 0.92);
+      color: var(--accent); font-size: 19px; display: inline-flex; align-items: center; justify-content: center; cursor: pointer;
+      box-shadow: 0 4px 14px rgba(0, 0, 0, calc(0.35 * var(--sh-k))); }
+    .settings-btn svg { width: 20px; height: 20px; stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+    .settings-btn:hover { background: var(--accent-soft); }
+    .set-modal { position: fixed; inset: 0; z-index: 4800; background: rgba(2, 6, 23, 0.55); display: none; align-items: center; justify-content: center; padding: 16px; }
+    .set-modal.open { display: flex; }
+    .set-box { width: min(460px, 100%); max-height: calc(100vh - 32px); overflow-y: auto; background: var(--s-2); color: var(--tx-1);
+      border: 1px solid var(--accent-border); border-radius: 18px; box-shadow: 0 24px 60px rgba(0, 0, 0, calc(0.6 * var(--sh-k))); }
+    .set-head { display: flex; justify-content: space-between; align-items: center; padding: 16px 18px 10px; border-bottom: 1px solid rgba(var(--slate-rgb), 0.2); }
+    .set-head h2 { margin: 0; font-size: 1.1rem; color: var(--accent-light); }
+    .set-close { width: 34px; height: 34px; border-radius: 50%; border: 1px solid rgba(var(--slate-rgb), 0.35); background: transparent; color: var(--tx-2); cursor: pointer; font-size: 15px; }
+    .set-body { padding: 8px 18px 18px; display: flex; flex-direction: column; }
+    .set-row { padding: 12px 0; border-bottom: 1px solid rgba(var(--slate-rgb), 0.15); display: flex; flex-direction: column; gap: 8px; }
+    .set-row:last-child { border-bottom: 0; }
+    .set-row > b { font-size: 0.86rem; color: var(--tx-1); }
+    .set-row > small { font-size: 0.74rem; color: var(--tx-mute); line-height: 1.4; }
+    .set-seg { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 4px; background: rgba(var(--slate-rgb), 0.12); border-radius: 12px; padding: 4px; }
+    .set-seg button { white-space: nowrap; font-family: inherit; font-size: 0.8rem; font-weight: 700; border: 0; border-radius: 9px; padding: 9px 6px; cursor: pointer; background: transparent; color: var(--tx-3); }
+    .set-seg button.active { background: var(--accent); color: var(--accent-contrast, #052e16); }
+    .set-switch { display: flex; justify-content: space-between; align-items: center; gap: 12px; font-size: 0.84rem; color: var(--tx-2); cursor: pointer; }
+    .set-switch input { width: 20px; height: 20px; accent-color: var(--accent); }
+    .set-link { align-self: flex-start; font-family: inherit; font-size: 0.8rem; font-weight: 700; border: 1px solid var(--accent-border); background: transparent; color: var(--accent); border-radius: 10px; padding: 7px 12px; cursor: pointer; }
+
+    /* =====================================================================
+       ESCRITORIO (≥ 1024 px): barra superior con menú, paneles laterales
+       fijos y el mapa en el espacio libre. El móvil no cambia.
+       ===================================================================== */
+    @media (min-width: 1024px) {
+      :root { --hdr: 58px; --dbar: 56px; --side: 460px; --ficha: 640px; }
+      .top-navbar {
+        top: 0; left: 0; right: 0; height: var(--hdr); padding: 0 18px;
+        background: rgba(var(--s0-rgb), 0.97); border-bottom: 1px solid var(--accent-border);
+        box-shadow: 0 2px 14px rgba(0, 0, 0, calc(0.25 * var(--sh-k))); backdrop-filter: blur(12px);
+        pointer-events: auto;
+      }
+      .brand-word { text-shadow: none !important; }
+      .settings-btn { box-shadow: none; width: 38px; height: 38px; }
+      .settings-btn::after { content: "Ajustes"; font-size: 0.8rem; font-weight: 700; margin-left: 6px; }
+      .settings-btn { width: auto; padding: 0 14px 0 12px; border-radius: 10px; }
+
+      /* Menú principal dentro de la barra superior */
+      .bottom-neon-bar, body.mode-data .bottom-neon-bar {
+        top: 0; bottom: auto; left: 50%; right: auto; transform: translateX(-50%); height: var(--hdr);
+        background: transparent; border: 0; border-radius: 0; box-shadow: none; backdrop-filter: none;
+        display: flex; align-items: center; gap: 4px; padding: 0; z-index: 1510;
+      }
+      .neon-nav-btn { flex-direction: row !important; gap: 8px; height: 40px !important; padding: 0 14px; border-radius: 10px; }
+      .neon-nav-btn svg { width: 18px; height: 18px; }
+      .nav-lbl { font-size: 0.86rem; font-weight: 700; }
+      .neon-nav-btn.active { box-shadow: none; }
+      .neon-nav-btn[data-nav="home"] { display: none; }
+      .corner-version-tag { display: none; }
+
+      /* Mapa en el espacio libre */
+      .leaflet-bottom { bottom: 0; }
+      #mainMap, body.search-map-active:not(.mode-data) #mainMap { top: var(--hdr); bottom: 0; left: var(--side); width: auto; height: auto; }
+      body.mode-data #mainMap { top: calc(var(--hdr) + var(--dbar)); left: 0; }
+      body.mode-data.ficha-open #mainMap { left: var(--ficha); }
+      .map-floating-controls, body.search-map-active:not(.mode-data) .map-floating-controls { top: calc(var(--hdr) + 12px); right: 14px; }
+      body.mode-data .map-floating-controls { top: calc(var(--hdr) + var(--dbar) + 12px); }
+      #toast { top: calc(var(--hdr) + 12px); }
+
+      /* ---- Portal: lista de anuncios fija a la izquierda ---- */
+      #portalHomeShell { display: none !important; }
+      body:not(.mode-data) .portal-results, body.search-map-active:not(.mode-data) .portal-results {
+        display: flex; flex-direction: column; gap: 10px; position: fixed; z-index: 1300;
+        left: 0; top: var(--hdr); bottom: 0; width: var(--side); padding: 16px 18px 12px;
+        background: var(--s-2); border: 0; border-right: 1px solid var(--accent-border); border-radius: 0; box-shadow: none;
+      }
+      .pr-toggle { display: none; }
+      .pr-filters { display: grid !important; grid-template-columns: 1fr 1fr; gap: 8px; }
+      .pr-publish { display: block !important; }
+      .pr-list { display: grid !important; grid-template-columns: 1fr 1fr; grid-auto-rows: max-content; gap: 10px; align-content: start; padding-right: 4px; }
+      .pr-card { grid-template-columns: 1fr; padding: 0; overflow: hidden; gap: 0; }
+      .pr-card img { width: 100%; height: 118px; border-radius: 0; }
+      .pr-card > div { padding: 8px 10px 10px; }
+      .pr-card b { font-size: 1.02rem; }
+      .pr-card .pr-m2 { color: var(--tx-mute); font-size: 0.72rem; }
+      .portal-results.collapsed .pr-list, .portal-results.collapsed .pr-search { display: grid; }
+      .price-pin.hl { background: var(--accent); color: #052e16; transform: scale(1.12); z-index: 999; }
+
+      /* ---- Data: barra de herramientas y ficha fija a la izquierda ---- */
+      .data-top-bar {
+        top: var(--hdr); left: 0; right: 0; min-height: var(--dbar); padding: 8px 18px; justify-content: center;
+        border-radius: 0; border-width: 0 0 1px; box-shadow: none; background: var(--s-2);
+      }
+      #leftPublicBox {
+        top: calc(var(--hdr) + var(--dbar)); left: 0; bottom: 0; width: var(--ficha); max-width: var(--ficha); max-height: none;
+        border-radius: 0; border-width: 0 1px 0 0; box-shadow: none; background: var(--s-2); backdrop-filter: none; padding: 16px 18px;
+      }
+      #leftPublicBox .popup-grid-2 { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+      #leftPublicBox .data-cell[style*="grid-column"] { grid-column: 1 / -1; }
+      .layers-panel, #techDrawer { top: calc(var(--hdr) + var(--dbar) + 10px); bottom: auto; max-height: calc(100vh - var(--hdr) - var(--dbar) - 24px); }
+      .pp-panel { top: calc(var(--hdr) + var(--dbar) + 10px) !important; bottom: 12px !important; }
+    }
+    @media (min-width: 1600px) {
+      :root { --side: 520px; --ficha: 720px; }
+      .pr-list { grid-template-columns: 1fr 1fr; }
+      .pr-card img { height: 140px; }
+    }
+    /* En móvil y tableta, los añadidos del escritorio no se ven */
+    .pr-filters, .pr-publish { display: none; }
   </style>
 </head>
 <body>
@@ -2233,7 +2340,7 @@
       };
       // Sin pantalla de bienvenida al recargar o al abrir un enlace compartido de una parcela
       let seen = false;
-      try { seen = sessionStorage.getItem("viviendia_splash_seen") === "1"; } catch (_) {}
+      try { seen = sessionStorage.getItem("viviendia_splash_seen") === "1" || localStorage.getItem("viviendia_splash_off") === "1"; } catch (_) {}
       if (seen || /^#data=/.test(location.hash)) {
         sp.classList.add("dismissed");
         return;
@@ -2263,7 +2370,9 @@
     </div>
 
     <div class="top-nav-right">
-    <button type="button" id="btnTheme" class="theme-toggle-btn" aria-label="Cambiar tema" title="Tema">🌓</button>
+    <button type="button" id="btnSettings" class="settings-btn" aria-label="Ajustes" title="Ajustes: tema, mapa y preferencias">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+    </button>
     </div>
   </header>
 
@@ -2365,9 +2474,61 @@
       <input type="search" id="prQuery" class="p-input" placeholder="Buscar otra zona (ej. Córdoba)" aria-label="Buscar zona" />
       <button type="submit" class="btn-accent">Buscar</button>
     </form>
+    <div class="pr-filters">
+      <select id="prType" class="p-input" aria-label="Tipo de inmueble">
+        <option value="all">Todos los tipos</option>
+        <option value="Piso">Pisos</option>
+        <option value="Casa o chalet">Casas o chalets</option>
+        <option value="Ático">Áticos</option>
+        <option value="Local o nave">Locales y oficinas</option>
+        <option value="Terreno">Terrenos</option>
+      </select>
+      <select id="prSort" class="p-input" aria-label="Ordenar">
+        <option value="recent">Más recientes</option>
+        <option value="price-asc">Precio: más bajo</option>
+        <option value="price-desc">Precio: más alto</option>
+        <option value="m2-asc">€/m²: más bajo</option>
+        <option value="area-desc">Más grandes</option>
+      </select>
+    </div>
     <div class="pr-count" id="prCount">—</div>
     <div class="pr-list" id="prList"></div>
+    <button type="button" class="btn-outline-publish pr-publish" id="btnPrPublish">＋ Publica tu anuncio</button>
   </aside>
+
+  <!-- Ajustes -->
+  <div class="set-modal" id="settingsModal" aria-hidden="true">
+    <div class="set-box" role="dialog" aria-modal="true" aria-labelledby="setTitle">
+      <div class="set-head"><h2 id="setTitle">⚙️ Ajustes</h2><button type="button" class="set-close" id="btnSettingsClose" aria-label="Cerrar">✕</button></div>
+      <div class="set-body">
+        <div class="set-row">
+          <b>Tema</b>
+          <div class="set-seg" id="setTheme">
+            <button type="button" data-theme-set="auto">🌓 Automático</button>
+            <button type="button" data-theme-set="light">☀️ Claro</button>
+            <button type="button" data-theme-set="dark">🌙 Oscuro</button>
+          </div>
+          <small>Automático: claro de 8:00 a 20:00 y oscuro por la noche.</small>
+        </div>
+        <div class="set-row">
+          <b>Mapa al abrir la web</b>
+          <div class="set-seg" id="setBase">
+            <button type="button" data-base-set="satellite">🛰 Satélite</button>
+            <button type="button" data-base-set="osm">🗺 Callejero</button>
+          </div>
+        </div>
+        <div class="set-row">
+          <label class="set-switch"><span>Mostrar la pantalla de bienvenida al entrar</span><input type="checkbox" id="setSplash" /></label>
+        </div>
+        <div class="set-row">
+          <b>Capas de Viviendia Data</b>
+          <small>La web recuerda las capas que dejas activadas.</small>
+          <button type="button" class="set-link" id="setResetLayers">Desactivar todas las capas</button>
+        </div>
+        <div class="set-row"><small>Viviendia · datos públicos del Catastro, IGN, MITECO, INE y Ministerio de Vivienda. Las valoraciones son estimaciones orientativas.</small></div>
+      </div>
+    </div>
+  </div>
 
   <!-- =======================================================================
        6. BARRA INFERIOR MINIMALISTA EN VERDE NEÓN SOBRE FONDO OSCURO
@@ -3642,13 +3803,21 @@
           list.innerHTML = `<div class="pr-empty">Sin resultados en esta zona. Aleja el mapa, cambia entre comprar y alquilar o elige otro tipo de inmueble.</div>`;
           return;
         }
+        const sort = document.getElementById("prSort")?.value || "recent";
+        const pm2 = (it) => (it.area ? it.price / it.area : Infinity);
+        items = [...items];
+        if (sort === "price-asc") items.sort((a, b) => a.price - b.price);
+        else if (sort === "price-desc") items.sort((a, b) => b.price - a.price);
+        else if (sort === "m2-asc") items.sort((a, b) => pm2(a) - pm2(b));
+        else if (sort === "area-desc") items.sort((a, b) => (b.area || 0) - (a.area || 0));
         list.innerHTML = items.slice(0, 100).map((it) => `
           <button type="button" class="pr-card" data-pr-id="${esc(it.id)}">
             ${it.photos?.[0] ? `<img src="${esc(typeof it.photos[0] === "string" ? it.photos[0] : it.photos[0].url || "")}" alt="" loading="lazy" />` : `<img alt="" />`}
             <div>
               <b>${esc(formatPrice(it))}${it.demo ? `<em class="pr-demo">Ejemplo</em>` : ""}</b>
               <span>${esc(it.title || it.type || "")}</span>
-              <span>${esc([it.area ? `${fmtInt(it.area)} m²` : "", it.rooms ? `${it.rooms} hab.` : "", it.zone || it.city || ""].filter(Boolean).join(" · "))}</span>
+              <span>${esc([it.area ? `${fmtInt(it.area)} m²` : "", it.rooms ? `${it.rooms} hab.` : "", it.baths ? `${it.baths} baños` : "", it.zone || it.city || ""].filter(Boolean).join(" · "))}</span>
+              ${it.area && it.op !== "alquilar" ? `<span class="pr-m2">${esc(fmtInt(Math.round(it.price / it.area)))} €/m²</span>` : ""}
             </div>
           </button>`).join("");
       }
@@ -3665,7 +3834,7 @@
           const isSeen = seenIds.has(item.id);
           const icon = L.divIcon({
             className: "",
-            html: `<div class="price-pin ${isSeen ? "seen" : ""}">${formatPrice(item)}</div>`,
+            html: `<div class="price-pin ${isSeen ? "seen" : ""}" data-pin-id="${esc(item.id)}">${formatPrice(item)}</div>`,
             iconSize: null,
             iconAnchor: [40, 14]
           });
@@ -3688,8 +3857,9 @@
         });
       }
 
+      const IS_DESKTOP = window.matchMedia("(min-width: 1024px)");
       function setSearchMapMode(expanded) {
-        state.searchExpanded = Boolean(expanded);
+        state.searchExpanded = Boolean(expanded) || IS_DESKTOP.matches;
         document.body.classList.toggle("search-map-active", state.searchExpanded);
         syncBottomNavSelection(state.searchExpanded ? "search" : "home");
         renderMapPropertyPins();
@@ -4501,6 +4671,8 @@
 
       document.getElementById("selPropType")?.addEventListener("change", (e) => {
         portalState.type = e.target.value || "all";
+        const prType = document.getElementById("prType");
+        if (prType) prType.value = portalState.type;
       });
 
       document.getElementById("btnOpenCreateModal")?.addEventListener("click", openCreateAdModal);
@@ -4526,7 +4698,7 @@
                 const lng = parseFloat(items[0].lon);
                 const bb = items[0].boundingbox?.map(Number);
                 // Municipio o zona: se encuadra entero; calle o punto: zoom de barrio
-                if (bb && Math.abs(bb[1] - bb[0]) > 0.01) mainMap.fitBounds([[bb[0], bb[2]], [bb[1], bb[3]]], { animate: false, paddingTopLeft: window.innerWidth > 768 ? [360, 20] : [10, 10], paddingBottomRight: window.innerWidth > 768 ? [20, 20] : [10, Math.round(window.innerHeight * 0.42)] });
+                if (bb && Math.abs(bb[1] - bb[0]) > 0.01) mainMap.fitBounds([[bb[0], bb[2]], [bb[1], bb[3]]], { animate: false, paddingTopLeft: IS_DESKTOP.matches ? [20, 20] : window.innerWidth > 768 ? [360, 20] : [10, 10], paddingBottomRight: window.innerWidth > 768 ? [20, 20] : [10, Math.round(window.innerHeight * 0.42)] });
                 else mainMap.setView([lat, lng], 15, { animate: false });
               }
             }
@@ -4549,6 +4721,17 @@
         document.querySelectorAll("#opTabs .seg-op-btn").forEach((t) => t.classList.toggle("active", t.getAttribute("data-op") === portalState.op));
         renderMapPropertyPins();
       }));
+      const pinHl = (id, on) => document.querySelectorAll(`.price-pin[data-pin-id="${CSS.escape(id)}"]`).forEach((pin) => pin.classList.toggle("hl", on));
+      document.getElementById("prList")?.addEventListener("mouseover", (e) => { const c = e.target.closest("[data-pr-id]"); if (c) pinHl(c.dataset.prId, true); });
+      document.getElementById("prList")?.addEventListener("mouseout", (e) => { const c = e.target.closest("[data-pr-id]"); if (c) pinHl(c.dataset.prId, false); });
+      document.getElementById("prSort")?.addEventListener("change", () => renderMapPropertyPins());
+      document.getElementById("prType")?.addEventListener("change", (e) => {
+        portalState.type = e.target.value || "all";
+        const sel = document.getElementById("selPropType");
+        if (sel) sel.value = [...sel.options].some((o) => o.value === portalState.type) ? portalState.type : "all";
+        renderMapPropertyPins();
+      });
+      document.getElementById("btnPrPublish")?.addEventListener("click", () => openCreateAdModal());
       document.getElementById("prList")?.addEventListener("click", (e) => {
         const card = e.target.closest("[data-pr-id]");
         if (card) openListingDetail(card.dataset.prId);
@@ -4609,6 +4792,7 @@
         if (box) {
           box.classList.toggle("hidden-popup", !visible);
         }
+        document.body.classList.toggle("ficha-open", Boolean(visible));
         if (btnDesktop) {
           btnDesktop.style.display = visible ? "none" : "inline-flex";
         }
@@ -5513,7 +5697,8 @@
           const targetY = (freeTop + freeBottom) / 2;
           mainMap.panBy([0, mapRect.height / 2 - targetY], { animate: false });
         } else {
-          const targetX = (r.right + mapRect.width) / 2;
+          const freeLeft = Math.max(0, r.right - mapRect.left);
+          const targetX = (freeLeft + mapRect.width) / 2;
           mainMap.panBy([mapRect.width / 2 - targetX, 0], { animate: false });
         }
       }
@@ -7778,7 +7963,7 @@
           document.body.classList.remove("search-map-active");
           syncBottomNavSelection("data");
         } else {
-          const goSearch = payload.returnToSearch !== undefined ? Boolean(payload.returnToSearch) : true;
+          const goSearch = IS_DESKTOP.matches || (payload.returnToSearch !== undefined ? Boolean(payload.returnToSearch) : true);
           state.searchExpanded = goSearch;
           document.body.classList.toggle("search-map-active", goSearch);
           syncBottomNavSelection(goSearch ? "search" : "home");
@@ -7937,21 +8122,60 @@
         root.setAttribute("data-theme-pref", pref);
         const meta = document.querySelector('meta[name="theme-color"]');
         if (meta) meta.setAttribute("content", t === "light" ? "#eef2f7" : "#070d19");
-        const btn = document.getElementById("btnTheme");
-        if (btn) {
-          const info = THEME_INFO[pref] || THEME_INFO.auto;
-          btn.textContent = info.icon;
-          btn.title = info.label + " · pulsa para cambiar";
-          btn.setAttribute("aria-label", info.label + ". Pulsa para cambiar de tema");
-        }
+        document.querySelectorAll("[data-theme-set]").forEach((b) => b.classList.toggle("active", b.dataset.themeSet === pref));
       }
-      document.getElementById("btnTheme")?.addEventListener("click", () => {
-        const order = ["auto", "light", "dark"];
-        const next = order[(order.indexOf(themePref()) + 1) % order.length];
-        try { localStorage.setItem(THEME_KEY, next); } catch (e) {}
+
+      // ===== Ajustes =====
+      const BASE_KEY = "viviendia_base";
+      const settingsModal = document.getElementById("settingsModal");
+      function syncSettings() {
+        applyTheme(false);
+        let base = "satellite", splashOff = false;
+        try { base = localStorage.getItem(BASE_KEY) || "satellite"; splashOff = localStorage.getItem("viviendia_splash_off") === "1"; } catch (e) {}
+        document.querySelectorAll("[data-base-set]").forEach((b) => b.classList.toggle("active", b.dataset.baseSet === base));
+        const sp = document.getElementById("setSplash");
+        if (sp) sp.checked = !splashOff;
+      }
+      function openSettings() {
+        syncSettings();
+        settingsModal?.classList.add("open");
+        settingsModal?.setAttribute("aria-hidden", "false");
+      }
+      function closeSettings() {
+        settingsModal?.classList.remove("open");
+        settingsModal?.setAttribute("aria-hidden", "true");
+      }
+      document.getElementById("btnSettings")?.addEventListener("click", openSettings);
+      document.getElementById("btnSettingsClose")?.addEventListener("click", closeSettings);
+      settingsModal?.addEventListener("click", (e) => { if (e.target === settingsModal) closeSettings(); });
+      document.addEventListener("keydown", (e) => { if (e.key === "Escape" && settingsModal?.classList.contains("open")) closeSettings(); });
+      document.querySelectorAll("[data-theme-set]").forEach((b) => b.addEventListener("click", () => {
+        try { localStorage.setItem(THEME_KEY, b.dataset.themeSet); } catch (e) {}
         applyTheme(true);
-        showToast(THEME_INFO[next].label);
+      }));
+      document.querySelectorAll("[data-base-set]").forEach((b) => b.addEventListener("click", () => {
+        try { localStorage.setItem(BASE_KEY, b.dataset.baseSet); } catch (e) {}
+        if (state.baseType !== b.dataset.baseSet) applyBaseType(b.dataset.baseSet, mainMap.getCenter(), mainMap.getZoom());
+        syncSettings();
+      }));
+      document.getElementById("setSplash")?.addEventListener("change", (e) => {
+        try { localStorage.setItem("viviendia_splash_off", e.target.checked ? "0" : "1"); } catch (_) {}
       });
+      document.getElementById("setResetLayers")?.addEventListener("click", () => {
+        document.querySelectorAll("#layersList input[type=checkbox]:checked, .layers-panel input[type=checkbox]:checked").forEach((c) => c.click());
+        try { localStorage.removeItem("viviendia_layers_v1"); } catch (_) {}
+        showToast("Capas desactivadas");
+      });
+      try { if (localStorage.getItem(BASE_KEY) === "osm") applyBaseType("osm", mainMap.getCenter(), mainMap.getZoom()); } catch (_) {}
+
+      // ===== Escritorio: lista del portal siempre visible y el mapa se ajusta a su hueco =====
+      function syncDesktopLayout() {
+        if (IS_DESKTOP.matches && state.mode !== "data" && !state.searchExpanded) setSearchMapMode(true);
+      }
+      IS_DESKTOP.addEventListener?.("change", syncDesktopLayout);
+      syncDesktopLayout();
+      if (window.ResizeObserver) new ResizeObserver(() => mainMap.invalidateSize({ animate: false, pan: false })).observe(mainMap.getContainer());
+      document.body.classList.toggle("ficha-open", !document.getElementById("leftPublicBox")?.classList.contains("hidden-popup"));
       // En automático, cambia solo a las 8:00 y a las 20:00
       setInterval(() => { if (themePref() === "auto") applyTheme(true); }, 60000);
       applyTheme(false);
